@@ -1,5 +1,5 @@
 import { chatGPTSignInPath, getChatGPTUser } from "../../../../chatgpt-auth";
-import { ensureUser, getDatabase, type SocialUser } from "../../../../../lib/social";
+import { consumeRateLimit, ensureUser, getDatabase, type SocialUser } from "../../../../../lib/social";
 
 export async function POST(
   _request: Request,
@@ -20,22 +20,25 @@ export async function POST(
     await ensureUser(database, socialUser);
     const post = await database.prepare("SELECT like_count FROM posts WHERE id = ? AND visibility IN ('public', 'unlisted')").bind(id).first<{ like_count: number }>();
     if (!post) return Response.json({ error: "投稿が見つかりません" }, { status: 404 });
-
-    const existing = await database.prepare("SELECT 1 AS liked FROM likes WHERE post_id = ? AND user_id = ?").bind(id, user.userId).first();
-    if (existing) {
-      await database.batch([
-        database.prepare("DELETE FROM likes WHERE post_id = ? AND user_id = ?").bind(id, user.userId),
-        database.prepare("UPDATE posts SET like_count = MAX(0, like_count - 1) WHERE id = ?").bind(id),
-      ]);
-      return Response.json({ liked: false, likeCount: Math.max(0, Number(post.like_count) - 1) });
+    if (!(await consumeRateLimit(database, `like:${user.userId}`, 120, 60))) {
+      return Response.json({ error: "いいね操作が多すぎます。しばらく待ってください" }, { status: 429, headers: { "retry-after": "60" } });
     }
 
-    await database.batch([
-      database.prepare("INSERT OR IGNORE INTO likes (post_id, user_id) VALUES (?, ?)").bind(id, user.userId),
-      database.prepare("UPDATE posts SET like_count = like_count + 1 WHERE id = ?").bind(id),
-    ]);
-    return Response.json({ liked: true, likeCount: Number(post.like_count) + 1 });
+    const inserted = await database.prepare("INSERT OR IGNORE INTO likes (post_id, user_id) VALUES (?, ?)").bind(id, user.userId).run();
+    if (inserted.meta.changes > 0) {
+      await database.prepare("UPDATE posts SET like_count = like_count + 1 WHERE id = ?").bind(id).run();
+      const updated = await database.prepare("SELECT like_count FROM posts WHERE id = ?").bind(id).first<{ like_count: number }>();
+      return Response.json({ liked: true, likeCount: Number(updated?.like_count ?? post.like_count) });
+    }
+
+    const deleted = await database.prepare("DELETE FROM likes WHERE post_id = ? AND user_id = ?").bind(id, user.userId).run();
+    if (deleted.meta.changes > 0) {
+      await database.prepare("UPDATE posts SET like_count = MAX(0, like_count - 1) WHERE id = ?").bind(id).run();
+    }
+    const updated = await database.prepare("SELECT like_count FROM posts WHERE id = ?").bind(id).first<{ like_count: number }>();
+    return Response.json({ liked: false, likeCount: Number(updated?.like_count ?? post.like_count) });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "予期しないエラーが発生しました" }, { status: 503 });
+    console.error("like request failed", error);
+    return Response.json({ error: "いいねを更新できませんでした" }, { status: 503 });
   }
 }

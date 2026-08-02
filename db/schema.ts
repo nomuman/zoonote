@@ -52,3 +52,9 @@ export const likes = sqliteTable(
     postUserUnique: unique("likes_post_user_unique").on(table.postId, table.userId),
   }),
 );
+
+export const rateLimits = sqliteTable("rate_limits", {
+  scope: text("scope").primaryKey(),
+  windowStart: integer("window_start").notNull(),
+  requestCount: integer("request_count").notNull().default(0),
+});

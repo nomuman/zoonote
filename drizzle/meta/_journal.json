@@ -15,6 +15,13 @@
       "when": 1785656580298,
       "tag": "0001_cynical_madame_masque",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1785666101067,
+      "tag": "0002_ancient_santa_claus",
+      "breakpoints": true
     }
   ]
 }
