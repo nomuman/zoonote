@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type Animal = {
   id: number;
@@ -147,6 +147,8 @@ const initialLogs: VisitLog[] = [
 ];
 
 const categoryOptions = ["すべて", "森", "アフリカ", "水辺"];
+const animalsStorageKey = "zoonote-animals-v1";
+const logsStorageKey = "zoonote-logs-v1";
 
 function ActionIcon({ type }: { type: "eye" | "heart" | "bookmark" }) {
   if (type === "heart") {
@@ -169,6 +171,36 @@ export default function Home() {
   const [memo, setMemo] = useState("");
   const [memoArea, setMemoArea] = useState("今日のひとこと");
   const [notice, setNotice] = useState("今日の記録を開いています");
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const storedAnimals = window.localStorage.getItem(animalsStorageKey);
+        const storedLogs = window.localStorage.getItem(logsStorageKey);
+        if (storedAnimals) {
+          const parsedAnimals = JSON.parse(storedAnimals);
+          if (Array.isArray(parsedAnimals)) setAnimals(parsedAnimals);
+        }
+        if (storedLogs) {
+          const parsedLogs = JSON.parse(storedLogs);
+          if (Array.isArray(parsedLogs)) setLogs(parsedLogs);
+        }
+      } catch {
+        setNotice("保存データを読み込めませんでした");
+      } finally {
+        setIsHydrated(true);
+      }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    window.localStorage.setItem(animalsStorageKey, JSON.stringify(animals));
+    window.localStorage.setItem(logsStorageKey, JSON.stringify(logs));
+  }, [animals, isHydrated, logs]);
 
   const stats = useMemo(
     () => ({
