@@ -343,20 +343,16 @@ export default function Home() {
 
     setShareSubmitting(true);
     try {
-      let mediaKey: string | null = null;
-      if (shareImage) {
-        const mediaForm = new FormData();
-        mediaForm.append("file", shareImage);
-        const mediaResponse = await fetch("/api/media", { method: "POST", body: mediaForm });
-        const mediaData = (await mediaResponse.json()) as { key?: string; error?: string };
-        if (!mediaResponse.ok || !mediaData.key) throw new Error(mediaData.error ?? "画像をアップロードできませんでした");
-        mediaKey = mediaData.key;
-      }
-
+      const postForm = new FormData();
+      postForm.append("title", title);
+      postForm.append("body", body);
+      postForm.append("zooName", zooName);
+      postForm.append("visitedAt", shareDate);
+      postForm.append("visibility", shareVisibility);
+      if (shareImage) postForm.append("file", shareImage);
       const postResponse = await fetch("/api/posts", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, body, zooName, visitedAt: shareDate, visibility: shareVisibility, mediaKey }),
+        body: postForm,
       });
       const postData = (await postResponse.json()) as { post?: CommunityPost; error?: string };
       if (!postResponse.ok || !postData.post) throw new Error(postData.error ?? "投稿を共有できませんでした");
@@ -404,6 +400,31 @@ export default function Home() {
       setNotice("共有ノートを削除しました");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "投稿を削除できませんでした");
+    }
+  };
+
+  const reportPost = async (postId: string) => {
+    if (!window.confirm("この投稿を不適切な内容として通報しますか？")) return;
+    if (!currentUser) {
+      if (signInPath) window.location.assign(signInPath);
+      else setNotice("通報にはChatGPTでのサインインが必要です");
+      return;
+    }
+    try {
+      const response = await fetch(`/api/posts/${encodeURIComponent(postId)}/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "inappropriate" }),
+      });
+      const data = (await response.json()) as { error?: string; signInPath?: string; reported?: boolean };
+      if (response.status === 401 && data.signInPath) {
+        window.location.assign(data.signInPath);
+        return;
+      }
+      if (!response.ok) throw new Error(data.error ?? "通報を受け付けられませんでした");
+      setNotice(data.reported ? "通報を受け付けました" : "この投稿はすでに通報済みです");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "通報を受け付けられませんでした");
     }
   };
 
@@ -513,7 +534,7 @@ export default function Home() {
                     <div className="community-post-meta"><span>{post.zooName}</span><span>{post.visitedAt}</span></div>
                     <h3>{post.title}</h3>
                     <p>{post.body}</p>
-                    <div className="community-post-footer"><span>by {post.authorName}</span><div><button className={`like-button ${post.likedByViewer ? "is-liked" : ""}`} type="button" onClick={() => void togglePostLike(post.id)} aria-pressed={post.likedByViewer}>♡ {post.likeCount}</button><a href={post.shareUrl}>ノートを開く ↗</a>{post.isOwner ? <button className="delete-button" type="button" onClick={() => void deletePost(post.id)}>削除</button> : null}</div></div>
+                    <div className="community-post-footer"><span>by {post.authorName}</span><div><button className={`like-button ${post.likedByViewer ? "is-liked" : ""}`} type="button" onClick={() => void togglePostLike(post.id)} aria-pressed={post.likedByViewer}>♡ {post.likeCount}</button><a href={post.shareUrl}>ノートを開く ↗</a>{post.isOwner ? <button className="delete-button" type="button" onClick={() => void deletePost(post.id)}>削除</button> : null}<button className="report-button" type="button" onClick={() => void reportPost(post.id)}>通報</button></div></div>
                   </div>
                 </article>
               ))}

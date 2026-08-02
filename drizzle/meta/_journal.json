@@ -22,6 +22,13 @@
       "when": 1785666101067,
       "tag": "0002_ancient_santa_claus",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1785668993520,
+      "tag": "0003_strong_nitro",
+      "breakpoints": true
     }
   ]
 }
