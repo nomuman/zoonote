@@ -1,4 +1,54 @@
-// Intentionally empty by default.
-// Add Drizzle tables here when the site actually needs a database.
-// See examples/d1/db/schema.ts for an opt-in example.
-export {};
+import { sql } from "drizzle-orm";
+import { index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+
+export const users = sqliteTable("users", {
+  id: text("id").primaryKey(),
+  email: text("email").notNull(),
+  displayName: text("display_name").notNull(),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const posts = sqliteTable(
+  "posts",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id),
+    zooName: text("zoo_name").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    visitedAt: text("visited_at").notNull(),
+    visibility: text("visibility").notNull().default("public"),
+    likeCount: integer("like_count").notNull().default(0),
+    commentCount: integer("comment_count").notNull().default(0),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => ({
+    publicFeedIndex: index("idx_posts_public_feed").on(table.visibility, table.createdAt, table.id),
+  }),
+);
+
+export const postMedia = sqliteTable(
+  "post_media",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    postId: text("post_id").notNull().references(() => posts.id),
+    r2Key: text("r2_key").notNull(),
+    contentType: text("content_type").notNull(),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => ({
+    postIndex: index("idx_post_media_post_id").on(table.postId),
+  }),
+);
+
+export const likes = sqliteTable(
+  "likes",
+  {
+    postId: text("post_id").notNull().references(() => posts.id),
+    userId: text("user_id").notNull().references(() => users.id),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => ({
+    postUserUnique: unique("likes_post_user_unique").on(table.postId, table.userId),
+  }),
+);

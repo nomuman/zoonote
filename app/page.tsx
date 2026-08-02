@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 
 type Animal = {
   id: number;
@@ -25,6 +26,25 @@ type VisitLog = {
   title: string;
   text: string;
   accent: string;
+};
+
+type CommunityPost = {
+  id: string;
+  zooName: string;
+  title: string;
+  body: string;
+  visitedAt: string;
+  createdAt: string;
+  authorName: string;
+  likeCount: number;
+  likedByViewer: boolean;
+  mediaUrl: string | null;
+  shareUrl: string;
+};
+
+type SessionUser = {
+  displayName: string;
+  email: string;
 };
 
 const filterOptions = [
@@ -172,6 +192,18 @@ export default function Home() {
   const [memoArea, setMemoArea] = useState("今日のひとこと");
   const [notice, setNotice] = useState("今日の記録を開いています");
   const [isHydrated, setIsHydrated] = useState(false);
+  const [communityPosts, setCommunityPosts] = useState<CommunityPost[]>([]);
+  const [communityLoading, setCommunityLoading] = useState(true);
+  const [communityError, setCommunityError] = useState("");
+  const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
+  const [signInPath, setSignInPath] = useState<string | null>(null);
+  const [shareZoo, setShareZoo] = useState("井の頭自然文化園");
+  const [shareTitle, setShareTitle] = useState("");
+  const [shareBody, setShareBody] = useState("");
+  const [shareDate, setShareDate] = useState("2026-08-02");
+  const [shareVisibility, setShareVisibility] = useState("public");
+  const [shareImage, setShareImage] = useState<File | null>(null);
+  const [shareSubmitting, setShareSubmitting] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -201,6 +233,32 @@ export default function Home() {
     window.localStorage.setItem(animalsStorageKey, JSON.stringify(animals));
     window.localStorage.setItem(logsStorageKey, JSON.stringify(logs));
   }, [animals, isHydrated, logs]);
+
+  useEffect(() => {
+    const loadCommunity = async () => {
+      try {
+        const [postsResponse, meResponse] = await Promise.all([
+          fetch("/api/posts"),
+          fetch("/api/me"),
+        ]);
+        if (!postsResponse.ok) throw new Error("共有フィードを読み込めませんでした");
+        const postsData = (await postsResponse.json()) as { posts?: CommunityPost[] };
+        const meData = (await meResponse.json()) as {
+          user?: SessionUser | null;
+          signInPath?: string;
+        };
+        setCommunityPosts(postsData.posts ?? []);
+        setCurrentUser(meData.user ?? null);
+        setSignInPath(meData.signInPath ?? null);
+      } catch (error) {
+        setCommunityError(error instanceof Error ? error.message : "共有フィードを読み込めませんでした");
+      } finally {
+        setCommunityLoading(false);
+      }
+    };
+
+    void loadCommunity();
+  }, []);
 
   const stats = useMemo(
     () => ({
@@ -267,6 +325,74 @@ export default function Home() {
     setNotice("観察メモを追加しました");
   };
 
+  const submitShare = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!currentUser) {
+      setNotice("共有するにはChatGPTでサインインしてください");
+      return;
+    }
+
+    const title = shareTitle.trim();
+    const body = shareBody.trim();
+    const zooName = shareZoo.trim();
+    if (!title || !body || !zooName || !shareDate) {
+      setNotice("動物園名・タイトル・本文・来園日を入力してください");
+      return;
+    }
+
+    setShareSubmitting(true);
+    try {
+      let mediaKey: string | null = null;
+      if (shareImage) {
+        const mediaForm = new FormData();
+        mediaForm.append("file", shareImage);
+        const mediaResponse = await fetch("/api/media", { method: "POST", body: mediaForm });
+        const mediaData = (await mediaResponse.json()) as { key?: string; error?: string };
+        if (!mediaResponse.ok || !mediaData.key) throw new Error(mediaData.error ?? "画像をアップロードできませんでした");
+        mediaKey = mediaData.key;
+      }
+
+      const postResponse = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, body, zooName, visitedAt: shareDate, visibility: shareVisibility, mediaKey }),
+      });
+      const postData = (await postResponse.json()) as { post?: CommunityPost; error?: string };
+      if (!postResponse.ok || !postData.post) throw new Error(postData.error ?? "投稿を共有できませんでした");
+
+      setCommunityPosts((current) => [postData.post as CommunityPost, ...current]);
+      setShareTitle("");
+      setShareBody("");
+      setShareImage(null);
+      setNotice(shareVisibility === "public" ? "来園ノートを共有しました" : "限定公開のノートを作成しました");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "投稿を共有できませんでした");
+    } finally {
+      setShareSubmitting(false);
+    }
+  };
+
+  const togglePostLike = async (postId: string) => {
+    if (!currentUser) {
+      if (signInPath) window.location.assign(signInPath);
+      else setNotice("いいねするにはChatGPTでサインインしてください");
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/posts/${encodeURIComponent(postId)}/like`, { method: "POST" });
+      const data = (await response.json()) as { liked?: boolean; likeCount?: number; error?: string; signInPath?: string };
+      if (response.status === 401 && data.signInPath) {
+        window.location.assign(data.signInPath);
+        return;
+      }
+      if (!response.ok || typeof data.likeCount !== "number") throw new Error(data.error ?? "いいねを更新できませんでした");
+      setCommunityPosts((current) => current.map((post) => post.id === postId ? { ...post, likedByViewer: Boolean(data.liked), likeCount: data.likeCount as number } : post));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "いいねを更新できませんでした");
+    }
+  };
+
   return (
     <main className="site-shell">
       <header className="topbar">
@@ -330,6 +456,54 @@ export default function Home() {
             <div><strong>{stats.nextVisit}</strong><span>次回見たい</span></div>
             <span className="stat-arrow" aria-hidden="true">↗</span>
           </article>
+        </section>
+
+        <section className="community-section" id="community" aria-labelledby="community-title">
+          <div className="section-heading community-heading">
+            <div><p className="eyebrow">SHARED FIELD NOTES</p><h2 id="community-title">みんなの来園ノート</h2></div>
+            <span className="result-count">COMMUNITY</span>
+          </div>
+          <div className="community-layout">
+            <article className="share-form-card">
+              <div className="community-card-kicker"><span aria-hidden="true">✦</span> SHARE YOUR VISIT</div>
+              <h3>今日の発見を共有</h3>
+              <p className="share-form-description">動物園で見つけた小さな瞬間を、ほかの来園者にも届けよう。</p>
+              {currentUser ? <p className="signed-in-note">{currentUser.displayName} として共有できます</p> : <p className="signed-in-note">共有といいねにはChatGPTでのサインインが必要です。</p>}
+              <form onSubmit={submitShare}>
+                <label htmlFor="share-zoo">動物園名</label>
+                <input id="share-zoo" value={shareZoo} onChange={(event) => setShareZoo(event.target.value)} maxLength={80} placeholder="例：上野動物園" />
+                <label htmlFor="share-title">タイトル</label>
+                <input id="share-title" value={shareTitle} onChange={(event) => setShareTitle(event.target.value)} maxLength={80} placeholder="例：午後のペンギン" />
+                <label htmlFor="share-body">観察メモ</label>
+                <textarea id="share-body" value={shareBody} onChange={(event) => setShareBody(event.target.value)} maxLength={1200} rows={4} placeholder="心に残ったことを書いてみよう" />
+                <div className="share-form-row">
+                  <div><label htmlFor="share-date">来園日</label><input id="share-date" type="date" value={shareDate} onChange={(event) => setShareDate(event.target.value)} /></div>
+                  <div><label htmlFor="share-visibility">公開範囲</label><select id="share-visibility" value={shareVisibility} onChange={(event) => setShareVisibility(event.target.value)}><option value="public">みんなに公開</option><option value="unlisted">リンクを知っている人</option></select></div>
+                </div>
+                <label htmlFor="share-image">写真（3MBまで）</label>
+                <input id="share-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setShareImage(event.target.files?.[0] ?? null)} />
+                <button className="share-submit-button" type="submit" disabled={!currentUser || shareSubmitting}>{shareSubmitting ? "共有中…" : "来園ノートを共有する"}<span aria-hidden="true">↗</span></button>
+                {!currentUser && signInPath ? <a className="share-signin-link" href={signInPath}>サインインして共有する</a> : null}
+              </form>
+            </article>
+
+            <div className="community-feed" aria-live="polite">
+              {communityLoading ? <div className="community-state">共有ノートを読み込んでいます…</div> : null}
+              {!communityLoading && communityError ? <div className="community-state is-error">{communityError}<span>D1/R2を接続すると共有機能が有効になります。</span></div> : null}
+              {!communityLoading && !communityError && communityPosts.length === 0 ? <div className="community-state">まだ共有ノートはありません。最初の一件を残してみよう。</div> : null}
+              {communityPosts.map((post) => (
+                <article className="community-post-card" key={post.id}>
+                  {post.mediaUrl ? <Image className="community-post-image" src={post.mediaUrl} alt="" width={600} height={600} unoptimized /> : <div className="community-post-placeholder" aria-hidden="true">✦</div>}
+                  <div className="community-post-content">
+                    <div className="community-post-meta"><span>{post.zooName}</span><span>{post.visitedAt}</span></div>
+                    <h3>{post.title}</h3>
+                    <p>{post.body}</p>
+                    <div className="community-post-footer"><span>by {post.authorName}</span><div><button className={`like-button ${post.likedByViewer ? "is-liked" : ""}`} type="button" onClick={() => void togglePostLike(post.id)} aria-pressed={post.likedByViewer}>♡ {post.likeCount}</button><a href={post.shareUrl}>ノートを開く ↗</a></div></div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
         </section>
 
         <div className="content-grid">

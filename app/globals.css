@@ -161,11 +161,63 @@ h1 { font-size: clamp(32px, 4.1vw, 50px); letter-spacing: -.055em; line-height: 
 .notice span { color: var(--coral); }
 .empty-state { background: var(--card); border: 1px dashed var(--line); border-radius: 4px; padding: 42px 20px; text-align: center; }
 .empty-state > span { color: var(--coral); font-size: 28px; }.empty-state h3 { font-size: 15px; margin: 12px 0 5px; }.empty-state p { color: var(--muted); font-size: 11px; margin: 0; }
+.community-section { margin: 0 0 51px; }
+.community-heading { margin-bottom: 18px; }
+.community-layout { display: grid; gap: 16px; grid-template-columns: minmax(250px, .78fr) minmax(0, 1.22fr); }
+.share-form-card { background: #eaf0e8; border: 1px solid #dce6dc; border-radius: 4px; padding: 24px; }
+.community-card-kicker { color: var(--forest); font-size: 10px; font-weight: 800; letter-spacing: .11em; }
+.community-card-kicker span { color: var(--coral); margin-right: 6px; }
+.share-form-card h3 { font-size: 23px; letter-spacing: -.06em; margin: 18px 0 7px; }
+.share-form-description { color: var(--muted); font-size: 11px; line-height: 1.7; margin: 0 0 12px; }
+.signed-in-note { color: var(--forest); font-size: 10px; line-height: 1.5; margin: 0 0 17px; }
+.share-form-card form { display: grid; gap: 7px; }
+.share-form-card label { color: var(--muted); font-size: 10px; margin-top: 4px; }
+.share-form-card input, .share-form-card select, .share-form-card textarea { background: rgba(255,255,255,.68); border: 1px solid #d5e0d4; border-radius: 2px; color: var(--ink); font: inherit; font-size: 11px; outline-color: var(--coral); padding: 9px 10px; width: 100%; }
+.share-form-card textarea { line-height: 1.6; resize: vertical; }
+.share-form-card input[type="file"] { background: transparent; border: 0; font-size: 10px; padding: 5px 0; }
+.share-form-row { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+.share-form-row > div { display: grid; gap: 7px; min-width: 0; }
+.share-submit-button { align-items: center; background: var(--forest); border: 0; border-radius: 2px; color: #fff; display: flex; font-size: 11px; font-weight: 700; justify-content: space-between; margin-top: 8px; padding: 12px 13px; }
+.share-submit-button:disabled { cursor: not-allowed; opacity: .48; }
+.share-submit-button span { color: #e2ce8c; font-size: 17px; font-weight: 400; }
+.share-signin-link { color: var(--forest); font-size: 10px; font-weight: 700; text-align: center; text-decoration: underline; }
+.community-feed { display: grid; gap: 10px; min-width: 0; }
+.community-state { align-items: center; background: var(--card); border: 1px dashed var(--line); border-radius: 4px; color: var(--muted); display: flex; flex-direction: column; font-size: 11px; gap: 8px; justify-content: center; min-height: 145px; padding: 22px; text-align: center; }
+.community-state.is-error { color: #9e5f53; }
+.community-state span { color: var(--muted); font-size: 10px; }
+.community-post-card { background: var(--card); border: 1px solid #eceee8; border-radius: 4px; display: grid; grid-template-columns: 118px minmax(0, 1fr); min-height: 153px; overflow: hidden; }
+.community-post-image, .community-post-placeholder { background: #dce9df; height: 100%; min-height: 153px; object-fit: cover; width: 100%; }
+.community-post-placeholder { align-items: center; color: var(--coral); display: flex; font-size: 28px; justify-content: center; }
+.community-post-content { display: flex; flex-direction: column; min-width: 0; padding: 16px 17px 13px; }
+.community-post-meta { color: var(--muted); display: flex; font-size: 9px; gap: 10px; letter-spacing: .04em; margin-bottom: 8px; }
+.community-post-content h3 { font-size: 15px; letter-spacing: -.04em; margin-bottom: 6px; }
+.community-post-content > p { color: var(--muted); font-size: 10px; line-height: 1.65; margin: 0; white-space: pre-wrap; }
+.community-post-footer { align-items: end; color: var(--muted); display: flex; font-size: 9px; gap: 8px; justify-content: space-between; margin-top: auto; padding-top: 12px; }
+.community-post-footer > div { align-items: center; display: flex; gap: 9px; }
+.community-post-footer a { color: var(--forest); font-weight: 700; white-space: nowrap; }
+.like-button { background: transparent; border: 0; color: var(--muted); font-size: 10px; padding: 2px 0; }
+.like-button.is-liked { color: var(--coral); }
+.share-page { background: var(--paper); min-height: 100vh; padding: 42px 20px 80px; }
+.share-page-inner { margin: 0 auto; max-width: 740px; }
+.share-page-brand { align-items: center; color: var(--forest); display: inline-flex; gap: 10px; margin-bottom: 28px; }
+.share-page-brand > span:last-child { display: flex; flex-direction: column; }
+.share-page-brand strong { font-size: 15px; letter-spacing: .13em; line-height: 1; }
+.share-page-brand small { color: var(--muted); font-size: 9px; letter-spacing: .08em; margin-top: 5px; }
+.shared-note-card { background: var(--card); border: 1px solid #eceee8; border-radius: 5px; padding: 34px 38px 28px; }
+.shared-note-kicker { color: var(--coral); font-size: 10px; font-weight: 800; letter-spacing: .14em; }
+.shared-note-meta { color: var(--muted); display: flex; font-size: 10px; gap: 12px; margin-top: 19px; }
+.shared-note-card h1 { color: var(--forest); font-size: 34px; letter-spacing: -.07em; line-height: 1.2; margin: 10px 0 5px; }
+.shared-note-author { color: var(--muted); font-size: 10px; margin-bottom: 24px; }
+.shared-note-image { border-radius: 3px; height: auto; max-height: 520px; object-fit: cover; width: 100%; }
+.shared-note-body { color: var(--ink); font-size: 14px; line-height: 2; margin: 25px 0 28px; white-space: pre-wrap; }
+.shared-note-footer { align-items: center; border-top: 1px solid var(--line); color: var(--coral); display: flex; font-size: 11px; justify-content: space-between; padding-top: 16px; }
+.shared-note-footer a { color: var(--forest); font-weight: 700; }
 
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid rgba(241,119,97,.45); outline-offset: 2px; }
 
 @media (max-width: 900px) {
   .content-grid { gap: 28px; grid-template-columns: minmax(0, 1.35fr) minmax(260px, .9fr); }
+  .community-layout { grid-template-columns: 1fr; }
   .toolbar { align-items: stretch; flex-direction: column; }.category-tabs { overflow-x: auto; }
   .hero-art { width: 48%; }.hero-animal { right: 70px; }.hero-sun { right: 43px; }
 }
@@ -176,10 +228,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .hero-card { min-height: 385px; }.hero-copy { padding: 32px 27px; }.hero-copy p { max-width: 220px; }.hero-art { bottom: 0; height: 170px; min-height: 0; top: auto; width: 100%; }.hero-sun { height: 124px; right: 74px; top: 14px; width: 124px; }.hero-animal { bottom: -3px; font-size: 78px; right: 105px; }.hero-branch { bottom: -37px; right: -75px; }.label-top { right: 19px; top: 19px; }.label-bottom { bottom: 20px; left: 19px; }
   .stats-grid { grid-template-columns: 1fr 1fr; margin-bottom: 39px; }.stat-card-primary { grid-column: 1 / -1; }.stat-card { min-height: 77px; padding: 13px 14px; }.stat-icon { height: 36px; width: 36px; }
   .content-grid { display: block; }.notes-column { margin-top: 31px; }.section-heading { margin-bottom: 17px; }.filter-tabs { gap: 14px; overflow-x: auto; }
+  .community-section { margin-bottom: 39px; }.community-post-card { grid-template-columns: 96px minmax(0, 1fr); }.community-post-image, .community-post-placeholder { min-height: 170px; }
   .animal-visual { flex-basis: 104px; min-height: 190px; }.animal-visual:before { height: 110px; width: 110px; }.animal-emoji { font-size: 53px; }.animal-info { padding: 16px 14px 13px; }.animal-title h3 { font-size: 14px; }.animal-note { font-size: 10px; }.animal-actions { gap: 4px; }.animal-actions button { padding: 4px 6px; }
   .notice { bottom: 15px; max-width: calc(100% - 38px); white-space: nowrap; }
 }
 
 @media (max-width: 420px) {
   .welcome-row { display: block; }.visit-streak { border-left: 0; margin-top: 20px; padding-left: 0; }.animal-card { display: block; }.animal-visual { min-height: 130px; }.animal-emoji { font-size: 58px; }.animal-time { bottom: 9px; }.animal-footer { gap: 8px; }.area-label { white-space: nowrap; }
+  .share-page { padding: 28px 15px 60px; }.shared-note-card { padding: 25px 21px 22px; }.shared-note-card h1 { font-size: 28px; }.shared-note-body { font-size: 13px; }
 }
