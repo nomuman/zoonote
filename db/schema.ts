@@ -58,3 +58,20 @@ export const rateLimits = sqliteTable("rate_limits", {
   windowStart: integer("window_start").notNull(),
   requestCount: integer("request_count").notNull().default(0),
 });
+
+export const reports = sqliteTable(
+  "reports",
+  {
+    id: text("id").primaryKey(),
+    postId: text("post_id").notNull().references(() => posts.id),
+    reporterUserId: text("reporter_user_id").notNull().references(() => users.id),
+    reason: text("reason").notNull(),
+    status: text("status").notNull().default("open"),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => ({
+    postReporterUnique: unique("reports_post_reporter_unique").on(table.postId, table.reporterUserId),
+    statusIndex: index("idx_reports_status_created_at").on(table.status, table.createdAt),
+  }),
+);

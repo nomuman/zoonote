@@ -25,6 +25,7 @@ export async function DELETE(
 
     await database.batch([
       database.prepare("DELETE FROM likes WHERE post_id = ?").bind(id),
+      database.prepare("DELETE FROM reports WHERE post_id = ?").bind(id),
       database.prepare("DELETE FROM post_media WHERE post_id = ?").bind(id),
       database.prepare("DELETE FROM posts WHERE id = ? AND user_id = ?").bind(id, user.userId),
     ]);

@@ -23,6 +23,7 @@ export type FeedPost = {
 type SocialBindings = {
   DB?: D1Database;
   MEDIA?: R2Bucket;
+  MODERATOR_USER_IDS?: string;
 };
 
 type FeedRow = {
@@ -85,6 +86,11 @@ export async function consumeRateLimit(
     .bind(scope, windowStart)
     .first<{ request_count: number }>();
   return Number(result?.request_count ?? limit + 1) <= limit;
+}
+
+export async function isModerator(userId: string) {
+  const configured = (await bindings()).MODERATOR_USER_IDS ?? "";
+  return configured.split(",").map((value) => value.trim()).filter(Boolean).includes(userId);
 }
 
 export async function getFeed(userId: string | null, cursor: string | null) {

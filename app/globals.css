@@ -199,6 +199,20 @@ h1 { font-size: clamp(32px, 4.1vw, 50px); letter-spacing: -.055em; line-height: 
 .like-button { background: transparent; border: 0; color: var(--muted); font-size: 10px; padding: 2px 0; }
 .like-button.is-liked { color: var(--coral); }
 .delete-button { background: transparent; border: 0; color: #a56e64; font-size: 10px; padding: 2px 0; }
+.report-button { background: transparent; border: 0; color: var(--muted); font-size: 10px; padding: 2px 0; }
+.admin-page { background: var(--paper); min-height: 100vh; padding: 44px 20px 80px; }
+.admin-page-inner { margin: 0 auto; max-width: 740px; }
+.admin-page h1 { color: var(--forest); font-size: 34px; letter-spacing: -.07em; margin: 11px 0 8px; }
+.admin-description { color: var(--muted); font-size: 12px; line-height: 1.7; margin-bottom: 26px; }
+.admin-state { background: var(--card); border: 1px dashed var(--line); border-radius: 4px; color: var(--muted); font-size: 11px; padding: 22px; }
+.admin-report-list { display: grid; gap: 12px; }
+.admin-report-card { background: var(--card); border: 1px solid #eceee8; border-radius: 4px; padding: 20px; }
+.admin-report-meta { color: var(--muted); display: flex; font-size: 9px; gap: 10px; margin-bottom: 10px; }
+.admin-report-card h2 { font-size: 17px; margin-bottom: 8px; }
+.admin-report-card > p { color: var(--muted); font-size: 11px; line-height: 1.7; margin-bottom: 11px; white-space: pre-wrap; }
+.admin-report-card small { color: var(--muted); font-size: 9px; }
+.admin-report-actions { display: flex; gap: 8px; margin-top: 16px; }
+.admin-report-actions button { background: var(--forest); border: 0; border-radius: 2px; color: #fff; font-size: 10px; padding: 9px 11px; }
 .share-page { background: var(--paper); min-height: 100vh; padding: 42px 20px 80px; }
 .share-page-inner { margin: 0 auto; max-width: 740px; }
 .share-page-brand { align-items: center; color: var(--forest); display: inline-flex; gap: 10px; margin-bottom: 28px; }
