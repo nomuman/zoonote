@@ -38,6 +38,7 @@ type CommunityPost = {
   authorName: string;
   likeCount: number;
   likedByViewer: boolean;
+  isOwner: boolean;
   mediaUrl: string | null;
   shareUrl: string;
 };
@@ -201,7 +202,7 @@ export default function Home() {
   const [shareTitle, setShareTitle] = useState("");
   const [shareBody, setShareBody] = useState("");
   const [shareDate, setShareDate] = useState("2026-08-02");
-  const [shareVisibility, setShareVisibility] = useState("public");
+  const [shareVisibility, setShareVisibility] = useState("unlisted");
   const [shareImage, setShareImage] = useState<File | null>(null);
   const [shareSubmitting, setShareSubmitting] = useState(false);
 
@@ -393,6 +394,19 @@ export default function Home() {
     }
   };
 
+  const deletePost = async (postId: string) => {
+    if (!window.confirm("この共有ノートを削除しますか？")) return;
+    try {
+      const response = await fetch(`/api/posts/${encodeURIComponent(postId)}`, { method: "DELETE" });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "投稿を削除できませんでした");
+      setCommunityPosts((current) => current.filter((post) => post.id !== postId));
+      setNotice("共有ノートを削除しました");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "投稿を削除できませんでした");
+    }
+  };
+
   return (
     <main className="site-shell">
       <header className="topbar">
@@ -478,8 +492,9 @@ export default function Home() {
                 <textarea id="share-body" value={shareBody} onChange={(event) => setShareBody(event.target.value)} maxLength={1200} rows={4} placeholder="心に残ったことを書いてみよう" />
                 <div className="share-form-row">
                   <div><label htmlFor="share-date">来園日</label><input id="share-date" type="date" value={shareDate} onChange={(event) => setShareDate(event.target.value)} /></div>
-                  <div><label htmlFor="share-visibility">公開範囲</label><select id="share-visibility" value={shareVisibility} onChange={(event) => setShareVisibility(event.target.value)}><option value="public">みんなに公開</option><option value="unlisted">リンクを知っている人</option></select></div>
+                  <div><label htmlFor="share-visibility">公開範囲</label><select id="share-visibility" value={shareVisibility} onChange={(event) => setShareVisibility(event.target.value)}><option value="unlisted">リンクを知っている人</option><option value="public">全世界に公開</option></select></div>
                 </div>
+                <p className="share-privacy-warning">「全世界に公開」を選ぶと、名前・動物園名・来園日・本文・写真が公開されます。</p>
                 <label htmlFor="share-image">写真（3MBまで）</label>
                 <input id="share-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setShareImage(event.target.files?.[0] ?? null)} />
                 <button className="share-submit-button" type="submit" disabled={!currentUser || shareSubmitting}>{shareSubmitting ? "共有中…" : "来園ノートを共有する"}<span aria-hidden="true">↗</span></button>
@@ -498,7 +513,7 @@ export default function Home() {
                     <div className="community-post-meta"><span>{post.zooName}</span><span>{post.visitedAt}</span></div>
                     <h3>{post.title}</h3>
                     <p>{post.body}</p>
-                    <div className="community-post-footer"><span>by {post.authorName}</span><div><button className={`like-button ${post.likedByViewer ? "is-liked" : ""}`} type="button" onClick={() => void togglePostLike(post.id)} aria-pressed={post.likedByViewer}>♡ {post.likeCount}</button><a href={post.shareUrl}>ノートを開く ↗</a></div></div>
+                    <div className="community-post-footer"><span>by {post.authorName}</span><div><button className={`like-button ${post.likedByViewer ? "is-liked" : ""}`} type="button" onClick={() => void togglePostLike(post.id)} aria-pressed={post.likedByViewer}>♡ {post.likeCount}</button><a href={post.shareUrl}>ノートを開く ↗</a>{post.isOwner ? <button className="delete-button" type="button" onClick={() => void deletePost(post.id)}>削除</button> : null}</div></div>
                   </div>
                 </article>
               ))}

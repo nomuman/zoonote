@@ -15,6 +15,7 @@ export type FeedPost = {
   likeCount: number;
   commentCount: number;
   likedByViewer: boolean;
+  isOwner: boolean;
   mediaUrl: string | null;
   shareUrl: string;
 };
@@ -26,6 +27,7 @@ type SocialBindings = {
 
 type FeedRow = {
   id: string;
+  user_id: string;
   zoo_name: string;
   title: string;
   body: string;
@@ -64,6 +66,27 @@ export async function ensureUser(database: D1Database, user: SocialUser) {
     .run();
 }
 
+export async function consumeRateLimit(
+  database: D1Database,
+  scope: string,
+  limit: number,
+  windowSeconds: number,
+) {
+  const windowStart = Math.floor(Date.now() / 1000 / windowSeconds) * windowSeconds;
+  const result = await database
+    .prepare(
+      `INSERT INTO rate_limits (scope, window_start, request_count) VALUES (?, ?, 1)
+       ON CONFLICT(scope) DO UPDATE SET
+         window_start = excluded.window_start,
+         request_count = CASE WHEN rate_limits.window_start = excluded.window_start
+           THEN rate_limits.request_count + 1 ELSE 1 END
+       RETURNING request_count`,
+    )
+    .bind(scope, windowStart)
+    .first<{ request_count: number }>();
+  return Number(result?.request_count ?? limit + 1) <= limit;
+}
+
 export async function getFeed(userId: string | null, cursor: string | null) {
   const database = await getDatabase();
   const limit = 12;
@@ -80,7 +103,7 @@ export async function getFeed(userId: string | null, cursor: string | null) {
   const viewerValues = userId ? [userId] : [];
   const result = await database
     .prepare(
-      `SELECT p.id, p.zoo_name, p.title, p.body, p.visited_at, p.created_at,
+      `SELECT p.id, p.user_id, p.zoo_name, p.title, p.body, p.visited_at, p.created_at,
         u.display_name AS author_name, p.like_count, p.comment_count,
         CASE WHEN l.post_id IS NULL THEN 0 ELSE 1 END AS liked_by_viewer,
         pm.r2_key AS media_key
@@ -100,7 +123,7 @@ export async function getFeed(userId: string | null, cursor: string | null) {
   const last = page.at(-1);
 
   return {
-    posts: page.map(toFeedPost),
+    posts: page.map((row) => toFeedPost(row, userId)),
     nextCursor: rows.length > limit && last ? encodeCursor({ createdAt: last.created_at, id: last.id }) : null,
   };
 }
@@ -111,7 +134,7 @@ export async function getPost(id: string, userId: string | null) {
   const values = userId ? [userId, id] : [id];
   const row = await database
     .prepare(
-      `SELECT p.id, p.zoo_name, p.title, p.body, p.visited_at, p.created_at,
+      `SELECT p.id, p.user_id, p.zoo_name, p.title, p.body, p.visited_at, p.created_at,
         u.display_name AS author_name, p.like_count, p.comment_count,
         CASE WHEN l.post_id IS NULL THEN 0 ELSE 1 END AS liked_by_viewer,
         pm.r2_key AS media_key
@@ -125,7 +148,7 @@ export async function getPost(id: string, userId: string | null) {
     .bind(...values)
     .first<FeedRow>();
 
-  return row ? toFeedPost(row) : null;
+  return row ? toFeedPost(row, userId) : null;
 }
 
 export function mediaUrl(key: string | null) {
@@ -133,7 +156,7 @@ export function mediaUrl(key: string | null) {
   return `/api/media/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-function toFeedPost(row: FeedRow): FeedPost {
+function toFeedPost(row: FeedRow, userId: string | null): FeedPost {
   return {
     id: row.id,
     zooName: row.zoo_name,
@@ -145,6 +168,7 @@ function toFeedPost(row: FeedRow): FeedPost {
     likeCount: Number(row.like_count ?? 0),
     commentCount: Number(row.comment_count ?? 0),
     likedByViewer: Number(row.liked_by_viewer ?? 0) === 1,
+    isOwner: row.user_id === userId,
     mediaUrl: mediaUrl(row.media_key),
     shareUrl: `/share/${encodeURIComponent(row.id)}`,
   };
