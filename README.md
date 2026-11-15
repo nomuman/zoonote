@@ -1,57 +1,59 @@
 # ZooNote
 
-動物園で見つけた瞬間を記録し、リンクで共有できる来園ノートです。
+動物園で見つけた瞬間を記録し、リンクで共有する来園ノートです。ブラウザ内の個人ノートと、ChatGPTアカウントに紐付く共有投稿を扱います。
 
-## Development
+## 実装している機能
 
-前提条件は Node.js 22.13 以上です。
+- 個人用ノートのブラウザ内保存
+- 動物園名、来園日、本文、画像を含む共有投稿
+- 全体公開と、URLを知っている人が見られる限定公開
+- JPEG・PNG・WebP画像の投稿
+- いいね、通報、管理者による通報の確認と投稿の非公開化
 
-```bash
-npm install
+画面はReactで実装し、Next.js形式の画面・APIをvinextで動かします。共有投稿はCloudflare D1、画像はR2に保存します。
+
+## ローカル開発
+
+Node.js 22.13以上が必要です。
+
+```sh
+npm ci
 npm run dev
 ```
 
-検証コマンド:
+共有投稿には、D1・R2の実行時バインディングと、Sitesが付与するChatGPT認証ヘッダーが必要です。ローカルサーバーを起動するだけで、サインインや共有投稿の接続先がそろうわけではありません。
 
-```bash
+バインディングの定義は [.openai/hosting.json](.openai/hosting.json)、スキーマとマイグレーションは [db](db) と [drizzle](drizzle) にあります。
+
+## 認証と管理機能
+
+書き込みと管理操作はサーバー側のChatGPT認証ヘッダーを使います。クライアントが送るユーザーIDを認証の根拠にはしません。この前提に合うホスティング環境で動かす必要があります。
+
+管理画面を有効にする場合は、実行時環境変数 `MODERATOR_USER_IDS` に管理者のChatGPTユーザーIDをカンマ区切りで設定します。値やCloudflareの認証情報はリポジトリへ保存しません。
+
+画像配信APIは投稿の状態を確認し、非公開化・削除後の投稿を配信対象から外す実装です。すでに閲覧者が保存した画像の回収を保証するものではありません。
+
+## 検証
+
+```sh
 npm run lint
 npx tsc --noEmit
 npm test
-npm audit --audit-level=high
 ```
 
-## Features
+`npm test` はビルド後に [HTMLの検査](tests/rendered-html.test.mjs) を実行します。認証、投稿、画像保存、管理操作の一連の動作を網羅するテストではありません。
 
-- ブラウザ内に保存する個人用の来園ノート
-- ChatGPTサインインと紐付いた共有投稿
-- 全体公開またはURLを知っている人だけが見られる限定公開
-- JPEG、PNG、WebP画像の投稿
-- いいね、通報、管理者による通報レビュー
-- 通報された投稿の非公開化
-- Cloudflare D1によるデータ保存とR2による画像保存
+今回のREADME更新ではコードと設定を照合しました。アプリのビルド・テスト、本番でのサインイン、D1・R2との接続は確認していません。
 
-## Runtime configuration
+## コードの構成
 
-管理画面を有効にするには、Sitesの実行時環境変数に
-`MODERATOR_USER_IDS` を設定します。値は許可するChatGPTユーザーIDをカンマ区切りで指定します。
-この値やCloudflareの資格情報をソースコードや`.openai/hosting.json`に保存しないでください。
+| 場所 | 内容 |
+|---|---|
+| [app](app) | 画面、投稿・画像・管理用API、認証ヘルパー |
+| [lib/social.ts](lib/social.ts) | 投稿、ユーザー、通報などのデータ処理 |
+| [db](db) / [drizzle](drizzle) | D1スキーマとマイグレーション |
+| [worker](worker) | Cloudflare Workerの入口 |
 
-## Security model
+## ライセンスと脆弱性の連絡
 
-書き込み操作と管理操作は、Sitesが付与するサーバー側のChatGPT認証ヘッダーを利用します。
-クライアントから送信されたユーザーIDや管理者IDは信頼しません。
-画像は投稿が公開または限定公開の間だけ配信し、非公開化・削除後は配信対象から外れます。
-
-脆弱性を公開Issueに資格情報付きで投稿しないでください。GitHubの非公開の脆弱性報告機能が利用できる場合は、そちらを使用してください。
-
-## Project layout
-
-- `app/`: UIとAPI
-- `db/`: D1 schema
-- `drizzle/`: D1 migrations
-- `worker/`: Cloudflare Worker entry point
-- `.openai/hosting.json`: Sites project and logical bindings
-
-## License
-
-ライセンスは未設定です。利用条件を明示するまでは、コードの再利用を前提にしないでください。
+コードのライセンスは未設定です。再利用の条件は別途確認してください。脆弱性の連絡方法は [SECURITY.md](SECURITY.md) にあります。認証情報や個人情報を公開Issueへ投稿しないでください。
