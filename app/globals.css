@@ -616,6 +616,45 @@ nav [aria-current="page"] {
   max-width: 760px;
   margin: 1.8rem auto;
 }
+.history-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.backup .inline-actions {
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+#backup-title {
+  scroll-margin-top: 1rem;
+}
+.backup-preview {
+  margin-block: 1.3rem;
+  padding-block: 1rem 0.2rem;
+  border-top: 1px solid var(--line);
+}
+.backup-preview dl {
+  max-width: 28rem;
+  margin: 0.6rem 0;
+}
+.backup-preview dl div {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding-block: 0.38rem;
+}
+.backup-preview dd {
+  margin-left: 0.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .backup button {
+    width: 100%;
+  }
+}
 .history-panel,
 .manage {
   padding-block: 1.4rem;
