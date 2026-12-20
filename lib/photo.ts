@@ -9,6 +9,8 @@ export async function preparePhoto(file: File) {
   if (!imageTypes.has(file.type)) throw new Error("JPEG、PNG、WebPの写真を選んでください。");
   if (!file.size || file.size > maxImageBytes) throw new Error("3MB以下の写真を選んでください。");
 
+  if (typeof createImageBitmap !== "function")
+    throw new Error("このブラウザでは写真を加工できません。写真を外して共有してください。");
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
   if (!bitmap) throw new Error("写真を開けません。別のファイルを選んでください。");
   try {
