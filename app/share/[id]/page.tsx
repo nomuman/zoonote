@@ -23,7 +23,9 @@ async function loadPost(id: string) {
 export async function generateMetadata({ params }: SharePageProps): Promise<Metadata> {
   const { id } = await params;
   const post = await loadPost(id);
-  if (!post) return { title: "共有ノート | ZOONOTE" };
+  if (!post || post.visibility !== "public") {
+    return { title: "共有ノート | ZOONOTE", robots: { index: false, follow: false } };
+  }
 
   return {
     title: `${post.title} | ZOONOTE`,
@@ -45,17 +47,37 @@ export default async function SharePage({ params }: SharePageProps) {
     <main className="share-page">
       <div className="share-page-inner">
         <Link className="share-page-brand" href="/">
-          <span className="brand-mark" aria-hidden="true">✳</span>
-          <span><strong>ZOONOTE</strong><small>どうぶつ園ノート</small></span>
+          <span className="brand-mark" aria-hidden="true">
+            ✳
+          </span>
+          <span>
+            <strong>ZOONOTE</strong>
+            <small>どうぶつ園ノート</small>
+          </span>
         </Link>
         <article className="shared-note-card">
           <div className="shared-note-kicker">SHARED FIELD NOTE</div>
-          <div className="shared-note-meta"><span>{post.zooName}</span><span>{post.visitedAt}</span></div>
+          <div className="shared-note-meta">
+            <span>{post.zooName}</span>
+            <span>{post.visitedAt}</span>
+          </div>
           <h1>{post.title}</h1>
           <p className="shared-note-author">by {post.authorName}</p>
-          {post.mediaUrl ? <Image className="shared-note-image" src={post.mediaUrl} alt="" width={1200} height={900} unoptimized /> : null}
+          {post.mediaUrl ? (
+            <Image
+              className="shared-note-image"
+              src={post.mediaUrl}
+              alt=""
+              width={1200}
+              height={900}
+              unoptimized
+            />
+          ) : null}
           <p className="shared-note-body">{post.body}</p>
-          <div className="shared-note-footer"><span>♡ {post.likeCount}</span><Link href="/">自分の来園ノートをつくる ↗</Link></div>
+          <div className="shared-note-footer">
+            <span>♡ {post.likeCount}</span>
+            <Link href="/">自分の来園ノートをつくる ↗</Link>
+          </div>
         </article>
       </div>
     </main>

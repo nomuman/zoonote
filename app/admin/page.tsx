@@ -11,7 +11,6 @@ type Report = {
   title: string;
   body: string;
   zoo_name: string;
-  reporter_name: string;
 };
 
 export default function AdminPage() {
@@ -63,7 +62,6 @@ export default function AdminPage() {
               <div className="admin-report-meta"><span>{report.reason}</span><span>{report.zoo_name}</span><span>{report.created_at}</span></div>
               <h2>{report.title}</h2>
               <p>{report.body}</p>
-              <small>通報者: {report.reporter_name}</small>
               <div className="admin-report-actions"><button type="button" onClick={() => void updateReport(report.id, "resolved").catch((error) => setMessage(error instanceof Error ? error.message : "処理できませんでした"))}>対応済みにする</button><button type="button" onClick={() => void updateReport(report.id, "dismissed").catch((error) => setMessage(error instanceof Error ? error.message : "処理できませんでした"))}>問題なし</button><button type="button" onClick={() => void updateReport(report.id, "removed").catch((error) => setMessage(error instanceof Error ? error.message : "処理できませんでした"))}>投稿を非公開にする</button></div>
             </article>
           ))}
