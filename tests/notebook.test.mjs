@@ -1,3 +1,4 @@
+import { applyBackup, backupText, previewBackup } from "../lib/backup.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -240,4 +241,178 @@ test("an ambiguous identifier cannot silently edit or delete multiple records", 
     JSON.stringify({ ...emptyJournal(), notes: [note, { ...note, date: "2025-12-19" }] }),
   );
   assert.equal(openJournal(db).status, "ready");
+});
+
+test("the local backup restores dated and undated entries, custom animals and both lists", () => {
+  const other = addAnimal(emptyJournal(), [], "コアラ", "丘");
+  const diary = {
+    ...other,
+    sightings: [
+      { date: "2026-03-01", time: "10:00", id: 7 },
+      { date: "", time: "", id: 1 },
+    ],
+    favorite: [2, 7],
+    nextVisit: [7],
+    notes: [{ date: "", area: "池", text: "水浴び", title: "池の朝", time: "", id: 42 }],
+  };
+  const raw = backupText(diary);
+  const plan = previewBackup(emptyJournal(), raw);
+  assert.deepEqual(plan.journal, diary);
+  assert.equal(plan.added.notes, 1);
+  assert.equal(plan.added.sightings, 2);
+  assert.equal(plan.added.species, 1);
+  assert.equal(previewBackup(plan.journal, raw).count, 0);
+});
+
+test("matching names merge by kana and different animals sharing an ID keep their own marks", () => {
+  const existing = addAnimal(emptyJournal(), [], "コアラ", "丘");
+  const current = toggleMark(existing, "2025-04-01", 7, "seen", "10:00");
+  const source = {
+    ...emptyJournal(),
+    species: [
+      { id: 7, name: "ラッコ", area: "海" },
+      { id: 8, name: "こあら", area: "森" },
+    ],
+    favorite: [7],
+    nextVisit: [8],
+    sightings: [
+      { date: "2025-04-01", time: "15:00", id: 7 },
+      { date: "2025-04-01", time: "12:00", id: 8 },
+    ],
+  };
+  const before = JSON.stringify(current);
+  const raw = backupText(source);
+  const { journal, added } = previewBackup(current, raw);
+  assert.equal(JSON.stringify(current), before);
+  assert.deepEqual(
+    journal.species.map((item) => item.name),
+    ["コアラ", "ラッコ"],
+  );
+  assert.equal(journal.species[0].area, "丘");
+  const otter = journal.species[1].id;
+  assert.notEqual(otter, 7);
+  assert.deepEqual(journal.favorite, [otter]);
+  assert.deepEqual(journal.nextVisit, [7]);
+  assert.deepEqual(journal.sightings, [current.sightings[0], { ...source.sightings[0], id: otter }]);
+  assert.deepEqual(added, { species: 1, sightings: 1, favorite: 1, nextVisit: 1, notes: 0 });
+  assert.equal(previewBackup(journal, raw).count, 0);
+});
+
+test("editing the same note on two devices retains both versions without multiplying repeated imports", () => {
+  const first = { id: 1, date: "2026-01-08", time: "09:00", area: "森", text: "枝の上" };
+  const other = { ...first, text: "木の下" };
+  const local = putNote(emptyJournal(), first);
+  const raw = backupText({ ...emptyJournal(), notes: [other, { ...first, id: 3, date: "2026-01-07" }] });
+  const result = previewBackup(local, raw);
+  assert.deepEqual(
+    result.journal.notes.map((n) => n.text),
+    ["枝の上", "木の下", "枝の上"],
+  );
+  assert.equal(result.added.notes, 2);
+  assert.equal(result.journal.notes[0].id, first.id);
+  assert.notEqual(result.journal.notes[1].id, first.id);
+  assert.equal(previewBackup(result.journal, raw).count, 0);
+  assert.equal(removeNote(result.journal, first).notes.length, 2);
+  const twice = { ...emptyJournal(), notes: [first, { ...first, id: 2 }] };
+  assert.deepEqual(previewBackup(emptyJournal(), backupText(twice)).journal, twice);
+  assert.equal(previewBackup(local, backupText(twice)).journal.notes.length, 2);
+});
+
+test("invalid, incomplete or foreign files cannot become import candidates", () => {
+  const raw = (data) => JSON.stringify({ format: "ZooNote", version: 1, data });
+  const book = emptyJournal();
+  const animal = { id: 7, name: "コアラ", area: "丘" };
+  const seen = { date: "2024-02-29", time: "11:30", id: 1 };
+  for (const text of [
+    "{",
+    "どうぶつ園ノート",
+    "null",
+    "{}",
+    JSON.stringify({ format: "Other", version: 1, data: book }),
+    JSON.stringify({ format: "ZooNote", version: 2, data: book }),
+    raw({ notes: [] }),
+    raw({ ...book, sightings: [{ ...seen, date: "2026-02-29" }] }),
+    raw({ ...book, sightings: [{ ...seen, id: 7 }] }),
+    raw({ ...book, sightings: [seen, seen] }),
+    raw({ ...book, favorite: [77] }),
+    raw({ ...book, nextVisit: [2, 2] }),
+    raw({ ...book, notes: [{ ...seen, text: "水浴び", area: "池", id: 0 }] }),
+    raw({ ...book, species: [animal, { ...animal, name: "ラッコ" }] }),
+    raw({ ...book, species: [animal, { ...animal, id: 8, name: "こあら" }] }),
+    raw({ ...book, species: [{ ...animal, name: "れっさーぱんだ" }] }),
+    raw({ ...book, species: [{ ...animal, area: "森".repeat(51) }] }),
+  ]) {
+    assert.throws(() => previewBackup(book, text), /ファイル|バージョン|正しく/);
+  }
+  assert.deepEqual(book, emptyJournal());
+});
+
+test("only journal fields cross the file boundary in either direction", () => {
+  const data = {
+    ...emptyJournal(),
+    species: [{ id: 7, name: "コアラ", area: "丘" }],
+    notes: [{ date: "", time: "", id: 1, text: "水浴び", area: "池" }],
+    sightings: [{ date: "", time: "", id: 7 }],
+  };
+  const extra = structuredClone(data);
+  extra.account = "omit-me";
+  extra.species[0].photo = "omit-me";
+  extra.sightings[0].owner = "omit-me";
+  extra.notes[0].privateLink = "omit-me";
+  assert.doesNotMatch(backupText(extra), /omit-me/);
+  const imported = previewBackup(
+    emptyJournal(),
+    JSON.stringify({ format: "ZooNote", version: 1, data: extra }),
+  );
+  assert.deepEqual(imported.journal, data);
+});
+test("the preview is read-only and only confirmation can write the additional entries", () => {
+  const db = storage();
+  const current = openJournal(db);
+  const favorite = { ...emptyJournal(), favorite: [1] };
+  const raw = backupText(favorite);
+  const plan = previewBackup(current.journal, raw);
+  assert.deepEqual(openJournal(db), current);
+  const saved = applyBackup(db, current, plan);
+  assert.equal(saved.outcome, "saved");
+  assert.deepEqual(saved.session, openJournal(db));
+  assert.deepEqual(saved.session.journal, favorite);
+  const again = previewBackup(saved.session.journal, raw);
+  const result = applyBackup({ ...db, setItem: assert.fail }, saved.session, again);
+  assert.equal(result.outcome, "empty");
+  assert.equal(result.session, saved.session);
+});
+
+test("a changed preview or tab never overwrites newer data, even just before confirmation", () => {
+  const db = storage();
+  const session = openJournal(db);
+  const plan = previewBackup(session.journal, backupText({ ...emptyJournal(), favorite: [1] }));
+  const latest = writeJournal(db, session, { ...emptyJournal(), favorite: [2] });
+  const stale = applyBackup(db, latest, plan);
+  assert.equal(stale.outcome, "changed");
+  assert.equal(stale.session, latest);
+  const elsewhere = applyBackup(db, session, plan);
+  assert.equal(elsewhere.outcome, "conflict");
+  assert.equal(elsewhere.session.status, "conflict");
+  assert.equal(elsewhere.session.journal, session.journal);
+  assert.deepEqual(openJournal(db), latest);
+});
+
+test("running out of space keeps the original session and storage intact", () => {
+  const db = storage();
+  const session = writeJournal(db, openJournal(db), { ...emptyJournal(), favorite: [2] });
+  const plan = previewBackup(session.journal, backupText({ ...emptyJournal(), favorite: [1] }));
+  const full = {
+    ...db,
+    setItem() {
+      throw new Error("quota");
+    },
+  };
+  const failed = applyBackup(full, session, plan);
+  assert.equal(failed.outcome, "unavailable");
+  assert.equal(failed.session, session);
+  assert.deepEqual(openJournal(db), session);
+  const stopped = { ...session, status: "unavailable" };
+  assert.equal(applyBackup(db, stopped, plan).outcome, "unavailable");
+  assert.deepEqual(openJournal(db), session);
 });

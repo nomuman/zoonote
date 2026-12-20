@@ -251,3 +251,92 @@ test("if storage is unavailable visitors can take a text copy before leaving", a
   const text = await new Response(stream).text();
   assert.match(text, /木陰で休む/);
 });
+
+test("a backup transfers visits between browsers only after confirmation and only once", async (t) => {
+  const source = await notebook(t);
+  await source.open();
+  await source.click("レッサーパンダを見た");
+  await source.click("レッサーパンダのメモを書く");
+  await source.page.fill("#memo-text", "木の上で眠る");
+  await source.click("メモを残す");
+  await source.click("履歴");
+  const [file] = await Promise.all([
+    source.page.waitForEvent("download"),
+    source.click("バックアップを保存"),
+  ]);
+  assert.equal(file.suggestedFilename(), "zoonote-backup.json");
+  const buffer = await readBody(await file.createReadStream());
+
+  const { page, open, click } = await notebook(t);
+  await open();
+  await click("アミメキリンを見た");
+  await click("履歴");
+  const saved = () => page.evaluate(() => localStorage.getItem("zoonote-journal-v2"));
+  const before = await saved();
+  const input = page.locator("#backup-file");
+  const load = () => input.setInputFiles({ name: "visits.json", mimeType: "application/json", buffer });
+  const confirm = page.getByRole("button", { name: "記録を追加する" });
+  await load();
+  await confirm.waitFor();
+  assert.equal(await saved(), before);
+  await click("読み込みをやめる");
+  await confirm.waitFor({ state: "hidden" });
+  assert.equal(await saved(), before);
+  await input.setInputFiles({
+    name: "invalid.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}"),
+  });
+  await page.getByText("ZooNoteのバックアップ用ファイルを選んでください。").waitFor();
+  assert.equal(await saved(), before);
+  await load();
+  await confirm.click();
+  await page.getByText("記録を追加しました。", { exact: true }).waitFor();
+  const after = await saved();
+  assert.equal(JSON.parse(after).notes.length, 1);
+  assert.equal(JSON.parse(after).sightings.length, 2);
+  await load();
+  await page.getByText("すべて登録済みです。追加する記録はありません。").waitFor();
+  assert.equal(await confirm.count(), 0);
+  assert.equal(await saved(), after);
+  await open();
+  await page.locator(".timeline-item").filter({ hasText: "木の上で眠る" }).waitFor();
+  for (const name of ["レッサーパンダ", "アミメキリン"])
+    await page.getByRole("button", { name: name + "を見た", pressed: true }).waitFor();
+});
+
+test("a long backup keeps the result in view and older visits reachable", async (t) => {
+  const { page, open, click } = await notebook(t);
+  await open();
+  await click("履歴");
+  const notes = Array.from({ length: 44 }, (_, index) => ({
+    id: index + 1,
+    area: "山",
+    time: "",
+    date: new Date(Date.UTC(2024, 0, index + 1)).toISOString().slice(0, 10),
+    text: "来園記録 " + (index + 1),
+  }));
+  const data = { notes, species: [], sightings: [], favorite: [], nextVisit: [] };
+  await page.setInputFiles("#backup-file", {
+    name: "visits.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "ZooNote", version: 1, data })),
+  });
+  await click("記録を追加する");
+  const result = page.getByText("記録を追加しました。", { exact: true });
+  await result.waitFor();
+  await page.waitForFunction(
+    () => {
+      const rect = document.querySelector(".backup [role=status]").getBoundingClientRect();
+      return rect.top > 0 && rect.bottom <= innerHeight;
+    },
+    undefined,
+    { timeout: 1500 },
+  );
+  const rows = page.locator(".history-row");
+  assert.equal(await rows.count(), 30);
+  await click("以前の記録を表示");
+  assert.equal(await rows.count(), 44);
+  await rows.last().click();
+  await page.getByText("来園記録 1", { exact: true }).waitFor();
+});
