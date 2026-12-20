@@ -1,3 +1,5 @@
+import { cleanCanvasPhoto } from "./photo-content";
+
 export const maxImageBytes = 3 * 1024 * 1024;
 export const imageTypes = new Map([
   ["image/jpeg", "jpg"],
@@ -25,7 +27,10 @@ export async function preparePhoto(file: File) {
     if (!blob || !imageTypes.has(blob.type)) throw new Error("写真の変換に失敗しました。");
     if (blob.size > maxImageBytes)
       throw new Error("変換後の写真が3MBを超えました。小さい写真を選んでください。");
-    return new File([blob], "photo." + imageTypes.get(blob.type), { type: blob.type });
+    const bytes = cleanCanvasPhoto(new Uint8Array(await blob.arrayBuffer()), blob.type);
+    if (!bytes)
+      throw new Error("撮影情報を除けませんでした。別の写真を選ぶか、写真を外して共有してください。");
+    return new File([bytes], "photo." + imageTypes.get(blob.type), { type: blob.type });
   } finally {
     bitmap.close();
   }

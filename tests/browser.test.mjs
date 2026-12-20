@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { buffer as readBody } from "node:stream/consumers";
+import { setup, env } from "./platform.mjs";
 import test, { after, before } from "node:test";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
+import { isShareablePhoto } from "../lib/photo-content.ts";
 import { unstable_dev } from "wrangler";
 
+const { GET, POST } = await import("../app/api/posts/route.ts");
 let browser;
 let server;
 let origin;
@@ -19,7 +24,10 @@ before(async () => {
     experimental: { watch: false, forceLocal: true, disableDevRegistry: true },
   });
   origin = "http://127.0.0.1:" + server.port;
-  browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  browser =
+    process.env.PLAYWRIGHT_BROWSER === "webkit"
+      ? await webkit.launch()
+      : await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
 });
 
 after(async () => {
@@ -97,93 +105,132 @@ test("retrying a failed session lookup restores the share form without losing a 
   await page.locator(".timeline-item").filter({ hasText: "自分のメモ" }).waitFor();
 });
 
-test("only a confirmed post sends the reviewed photo and share form fields", async (t) => {
-  const { page, click, open } = await notebook(t);
-  const posts = [];
+async function acceptPhotos(t, page) {
+  setup(t);
   const requests = [];
-  await page.route("**/api/me", (route) => route.fulfill({ json: { user: { displayName: "来園者" } } }));
-  await page.route("**/api/posts*", async (route) => {
-    const req = route.request();
-    if (req.method() === "GET") return route.fulfill({ json: { posts, nextCursor: null } });
-    const fields = await new Request(req.url(), {
-      method: "POST",
-      headers: { "content-type": req.headers()["content-type"] },
-      body: req.postDataBuffer(),
-    }).formData();
-    requests.push(fields);
-    const post = {
-      id: "1",
-      title: fields.get("title"),
-      body: fields.get("body"),
-      zooName: fields.get("zooName"),
-      visitedAt: fields.get("visitedAt"),
-      visibility: fields.get("visibility"),
-      likeCount: 0,
-      isOwner: true,
-      authorName: "来園者",
-      shareUrl: "/share/1",
-    };
-    posts.push(post);
-    await route.fulfill({ status: 201, json: { post } });
+  const save = t.mock.fn();
+  env.MEDIA = { put: save };
+  const api = createServer(async (request, response) => {
+    response.setHeader("access-control-allow-origin", origin);
+    if (request.method !== "POST" || request.url !== "/api/posts") {
+      response.writeHead(404).end();
+      return;
+    }
+    try {
+      const input = new Request(origin + request.url, {
+        method: "POST",
+        headers: request.headers,
+        body: await readBody(request),
+      });
+      requests.push(await input.clone().formData());
+      const result = await POST(input);
+      response.writeHead(result.status, { "content-type": "application/json" }).end(await result.text());
+    } catch {
+      response.writeHead(500).end();
+    }
   });
-  await open();
-  await page.fill("#memo-text", "自分用の観察");
-  await click("メモを残す");
-  await click("みんなのノート");
-  await page.fill("#share-zoo", "動物園");
-  await page.fill("#share-title", "午前の様子");
-  await page.fill("#share-body", "日陰で眠っている。");
-  assert.equal(await page.inputValue("#share-visibility"), "unlisted");
-  const upload = (buffer) =>
-    page.setInputFiles("#share-image", { buffer, name: "camera-original.jpg", mimeType: "image/jpeg" });
-  await upload(Buffer.from("invalid"));
-  await page.getByRole("alert").filter({ hasText: "写真を開けません" }).waitFor();
-  assert.equal(await page.locator(".share-submit-button").isDisabled(), true);
+  await new Promise((resolve, reject) => api.once("error", reject).listen(0, "127.0.0.1", resolve));
+  api.unref();
+  t.after(() => api.close());
+  const endpoint = "http://127.0.0.1:" + api.address().port + "/api/posts";
+  await page.route("**/api/me", (route) => route.fulfill({ json: { user: { displayName: "来園者" } } }));
+  await page.route("**/api/media/**", (route) => {
+    const [key, bytes, options] = save.mock.calls[0].arguments;
+    if (!route.request().url().endsWith(key)) return route.abort();
+    return route.fulfill({ contentType: options.httpMetadata.contentType, body: Buffer.from(bytes) });
+  });
+  await page.route("**/api/posts*", async (route) => {
+    if (route.request().method() === "GET") {
+      const result = await GET(new Request(route.request().url()));
+      return route.fulfill({ status: result.status, json: await result.json() });
+    }
+    return route.continue({ url: endpoint });
+  });
+  return { requests, save };
+}
 
-  const original = await page.evaluate(() => {
+async function samplePhoto(page, type) {
+  if (type === "image/webp") return Buffer.from("UklGRhoAAABXRUJQVlA4TA4AAAAvJ8AEAAcQEf0PRET/Aw==", "base64");
+  const original = await page.evaluate((type) => {
     const canvas = document.createElement("canvas");
     canvas.width = 40;
     canvas.height = 20;
-    return canvas.toDataURL("image/jpeg").split(",")[1];
-  });
-  const jpeg = Buffer.from(original, "base64");
+    return canvas.toDataURL(type).split(",")[1];
+  }, type);
+  const bytes = Buffer.from(original, "base64");
+  if (type !== "image/jpeg") return bytes;
   const exif = Buffer.from("ffe1002245786966000049492a0008000000010012010300010000000600000000000000", "hex");
-  await upload(Buffer.concat([jpeg.subarray(0, 2), exif, jpeg.subarray(2)]));
-  await page.waitForFunction(() => document.querySelector(".photo-review img")?.naturalWidth === 20);
-  await page.selectOption("#share-visibility", "public");
-  await click("共有内容を確認");
-  await page.getByRole("dialog").filter({ hasText: "全体に公開しますか" }).waitFor();
-  await click("入力に戻る");
-  await page.selectOption("#share-visibility", "unlisted");
-  await click("共有内容を確認");
-  const dialog = page.getByRole("dialog");
-  await dialog.filter({ hasText: "リンク限定で共有しますか" }).waitFor();
-  const preview = await dialog.locator("img").evaluate(async (img) => {
-    const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer());
-    return Array.from(bytes);
+  return Buffer.concat([bytes.subarray(0, 2), exif, bytes.subarray(2)]);
+}
+
+for (const mimeType of ["image/jpeg", "image/png", "image/webp"]) {
+  test(`only a confirmed post sends the reviewed ${mimeType} photo and share form fields`, async (t) => {
+    const { page, click, open } = await notebook(t);
+    const { requests, save } = await acceptPhotos(t, page);
+
+    await open();
+    await page.fill("#memo-text", "自分用の観察");
+    await click("メモを残す");
+    await click("みんなのノート");
+    await page.fill("#share-zoo", "動物園");
+    await page.fill("#share-title", "午前の様子");
+    await page.fill("#share-body", "日陰で眠っている。");
+    assert.equal(await page.inputValue("#share-visibility"), "unlisted");
+    const upload = (buffer) =>
+      page.setInputFiles("#share-image", {
+        buffer,
+        name: "camera-original." + mimeType.split("/")[1],
+        mimeType,
+      });
+    await upload(Buffer.from("invalid"));
+    await page.getByRole("alert").filter({ hasText: "写真を開けません" }).waitFor();
+    assert.equal(await page.locator(".share-submit-button").isDisabled(), true);
+
+    await upload(await samplePhoto(page, mimeType));
+    await page.waitForFunction(
+      (width) => document.querySelector(".photo-review img")?.naturalWidth === width,
+      mimeType === "image/jpeg" ? 20 : 40,
+    );
+
+    await page.selectOption("#share-visibility", "public");
+    await click("共有内容を確認");
+    await page.getByRole("dialog").filter({ hasText: "全体に公開しますか" }).waitFor();
+    await click("入力に戻る");
+    await page.selectOption("#share-visibility", "unlisted");
+    await click("共有内容を確認");
+    const dialog = page.getByRole("dialog");
+    await dialog.filter({ hasText: "リンク限定で共有しますか" }).waitFor();
+    const preview = await dialog.locator("img").evaluate(async (img) => {
+      const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer());
+      return Array.from(bytes);
+    });
+    assert.equal(requests.length, 0);
+    await click("リンク限定で共有する");
+    await page.locator(".community-post-card").filter({ hasText: "リンク限定" }).waitFor();
+    assert.equal(requests.length, 1);
+    const [fields] = requests;
+    assert.deepEqual(Array.from(fields.keys()).sort(), [
+      "body",
+      "file",
+      "title",
+      "visibility",
+      "visitedAt",
+      "zooName",
+    ]);
+    assert.equal(fields.get("visibility"), "unlisted");
+    assert.equal(fields.get("body"), "日陰で眠っている。");
+    const file = fields.get("file");
+    assert.equal(file.name, "photo." + (file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1]));
+    const bytes = Buffer.from(await file.arrayBuffer());
+    assert.equal(save.mock.callCount(), 1);
+    assert.deepEqual(Buffer.from(save.mock.calls[0].arguments[1]), bytes);
+    assert.equal((await (await GET(new Request(origin + "/api/posts"))).json()).posts.length, 0);
+    assert.equal(isShareablePhoto(bytes, file.type), true);
+    assert.equal(bytes.includes("Exif"), false);
+    assert.deepEqual(bytes, Buffer.from(preview));
+    assert.equal(await page.inputValue("#share-image"), "");
   });
-  assert.equal(requests.length, 0);
-  await click("リンク限定で共有する");
-  await page.locator(".community-post-card").filter({ hasText: "リンク限定" }).waitFor();
-  assert.equal(requests.length, 1);
-  const [fields] = requests;
-  assert.deepEqual(Array.from(fields.keys()).sort(), [
-    "body",
-    "file",
-    "title",
-    "visibility",
-    "visitedAt",
-    "zooName",
-  ]);
-  assert.equal(fields.get("visibility"), "unlisted");
-  assert.equal(fields.get("body"), "日陰で眠っている。");
-  const file = fields.get("file");
-  assert.equal(file.name, "photo.jpg");
-  const bytes = Buffer.from(await file.arrayBuffer());
-  assert.equal(bytes.includes("Exif"), false);
-  assert.deepEqual(bytes, Buffer.from(preview));
-  assert.equal(await page.inputValue("#share-image"), "");
-});
+}
 
 test("if storage is unavailable visitors can take a text copy before leaving", async (t) => {
   const { page, open, click } = await notebook(t);
