@@ -10,7 +10,7 @@
     "build": "WRANGLER_LOG_PATH=.wrangler/wrangler.log vinext build",
     "start": "WRANGLER_LOG_PATH=.wrangler/wrangler.log vinext start",
     "test": "node --experimental-strip-types --test tests/sharing.test.mjs tests/posts.test.mjs tests/notebook.test.mjs && npm run build && node --test tests/rendered-html.test.mjs",
-    "test:browser": "node --test tests/browser.test.mjs",
+    "test:browser": "node --experimental-strip-types --test tests/browser.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate"
   },
