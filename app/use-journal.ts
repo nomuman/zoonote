@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { applyBackup, type BackupPlan } from "../lib/backup";
 import {
   browserStorage,
   clearJournal,
@@ -58,6 +59,13 @@ export function useJournal() {
     );
   }
 
+  function restore(plan: BackupPlan) {
+    if (!session) return "unavailable";
+    const result = applyBackup(browserStorage(), session, plan);
+    setSession(result.session);
+    return result.outcome;
+  }
+
   function clear() {
     if (!session) return false;
     const next = clearJournal(browserStorage(), session);
@@ -75,6 +83,7 @@ export function useJournal() {
     today,
     selectDate: setSelected,
     save,
+    restore,
     clear,
     message,
     setMessage,
