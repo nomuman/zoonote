@@ -1,9 +1,3 @@
-export type SocialUser = {
-  userId: string;
-  email: string;
-  displayName: string;
-};
-
 export type FeedPost = {
   id: string;
   zooName: string;
@@ -11,6 +5,7 @@ export type FeedPost = {
   body: string;
   visitedAt: string;
   createdAt: string;
+  visibility: string;
   authorName: string;
   likeCount: number;
   commentCount: number;
@@ -29,12 +24,12 @@ type SocialBindings = {
 type FeedRow = {
   id: string;
   user_id: string;
+  visibility: string;
   zoo_name: string;
   title: string;
   body: string;
   visited_at: string;
   created_at: string;
-  author_name: string;
   like_count: number;
   comment_count: number;
   liked_by_viewer: number;
@@ -42,7 +37,7 @@ type FeedRow = {
 };
 
 async function bindings() {
-  const workerModule = await import("cloudflare:workers") as unknown as { env: SocialBindings };
+  const workerModule = (await import("cloudflare:workers")) as unknown as { env: SocialBindings };
   return workerModule.env;
 }
 
@@ -58,12 +53,12 @@ export async function getMediaBucket() {
   return media;
 }
 
-export async function ensureUser(database: D1Database, user: SocialUser) {
+export async function ensureUser(database: D1Database, userId: string) {
   await database
     .prepare(
-      "INSERT INTO users (id, email, display_name) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET email = excluded.email, display_name = excluded.display_name",
+      "INSERT INTO users (id, email, display_name) VALUES (?, '', '来園者') ON CONFLICT(id) DO NOTHING",
     )
-    .bind(user.userId, user.email, user.displayName)
+    .bind(userId)
     .run();
 }
 
@@ -90,31 +85,38 @@ export async function consumeRateLimit(
 
 export async function isModerator(userId: string) {
   const configured = (await bindings()).MODERATOR_USER_IDS ?? "";
-  return configured.split(",").map((value) => value.trim()).filter(Boolean).includes(userId);
+  return configured
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .includes(userId);
 }
 
-export async function getFeed(userId: string | null, cursor: string | null) {
+export async function getFeed(userId: string | null, cursor: string | null, mine = false) {
   const database = await getDatabase();
   const limit = 12;
   const decodedCursor = cursor ? decodeCursor(cursor) : null;
-  const conditions = ["p.visibility = 'public'"];
-  const values: (string | number | null)[] = [];
+  const conditions = mine
+    ? ["p.user_id = ?", "p.visibility IN ('public', 'unlisted', 'deleting')"]
+    : ["p.visibility = 'public'"];
+  const values: (string | number | null)[] = mine ? [userId] : [];
 
   if (decodedCursor) {
     conditions.push("(p.created_at < ? OR (p.created_at = ? AND p.id < ?))");
     values.push(decodedCursor.createdAt, decodedCursor.createdAt, decodedCursor.id);
   }
 
-  const viewerJoin = userId ? "LEFT JOIN likes l ON l.post_id = p.id AND l.user_id = ?" : "LEFT JOIN likes l ON 1 = 0";
+  const viewerJoin = userId
+    ? "LEFT JOIN likes l ON l.post_id = p.id AND l.user_id = ?"
+    : "LEFT JOIN likes l ON 1 = 0";
   const viewerValues = userId ? [userId] : [];
   const result = await database
     .prepare(
-      `SELECT p.id, p.user_id, p.zoo_name, p.title, p.body, p.visited_at, p.created_at,
-        u.display_name AS author_name, p.like_count, p.comment_count,
+      `SELECT p.id, p.user_id, p.visibility, p.zoo_name, p.title, p.body, p.visited_at, p.created_at,
+        p.like_count, p.comment_count,
         CASE WHEN l.post_id IS NULL THEN 0 ELSE 1 END AS liked_by_viewer,
         pm.r2_key AS media_key
        FROM posts p
-       JOIN users u ON u.id = p.user_id
        LEFT JOIN post_media pm ON pm.post_id = p.id
        ${viewerJoin}
        WHERE ${conditions.join(" AND ")}
@@ -130,22 +132,24 @@ export async function getFeed(userId: string | null, cursor: string | null) {
 
   return {
     posts: page.map((row) => toFeedPost(row, userId)),
-    nextCursor: rows.length > limit && last ? encodeCursor({ createdAt: last.created_at, id: last.id }) : null,
+    nextCursor:
+      rows.length > limit && last ? encodeCursor({ createdAt: last.created_at, id: last.id }) : null,
   };
 }
 
 export async function getPost(id: string, userId: string | null) {
   const database = await getDatabase();
-  const viewerJoin = userId ? "LEFT JOIN likes l ON l.post_id = p.id AND l.user_id = ?" : "LEFT JOIN likes l ON 1 = 0";
+  const viewerJoin = userId
+    ? "LEFT JOIN likes l ON l.post_id = p.id AND l.user_id = ?"
+    : "LEFT JOIN likes l ON 1 = 0";
   const values = userId ? [userId, id] : [id];
   const row = await database
     .prepare(
-      `SELECT p.id, p.user_id, p.zoo_name, p.title, p.body, p.visited_at, p.created_at,
-        u.display_name AS author_name, p.like_count, p.comment_count,
+      `SELECT p.id, p.user_id, p.visibility, p.zoo_name, p.title, p.body, p.visited_at, p.created_at,
+        p.like_count, p.comment_count,
         CASE WHEN l.post_id IS NULL THEN 0 ELSE 1 END AS liked_by_viewer,
         pm.r2_key AS media_key
        FROM posts p
-       JOIN users u ON u.id = p.user_id
        LEFT JOIN post_media pm ON pm.post_id = p.id
        ${viewerJoin}
        WHERE p.id = ? AND p.visibility IN ('public', 'unlisted')
@@ -170,12 +174,13 @@ function toFeedPost(row: FeedRow, userId: string | null): FeedPost {
     body: row.body,
     visitedAt: row.visited_at,
     createdAt: row.created_at,
-    authorName: row.author_name,
+    visibility: row.visibility,
+    authorName: row.user_id === userId ? "あなた" : "来園者",
     likeCount: Number(row.like_count ?? 0),
     commentCount: Number(row.comment_count ?? 0),
     likedByViewer: Number(row.liked_by_viewer ?? 0) === 1,
     isOwner: row.user_id === userId,
-    mediaUrl: mediaUrl(row.media_key),
+    mediaUrl: row.visibility === "deleting" ? null : mediaUrl(row.media_key),
     shareUrl: `/share/${encodeURIComponent(row.id)}`,
   };
 }
