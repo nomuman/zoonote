@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { Icon } from "../../icons";
 import { notFound } from "next/navigation";
 import { getChatGPTUser } from "../../chatgpt-auth";
 import { getPost } from "../../../lib/social";
@@ -48,7 +49,7 @@ export default async function SharePage({ params }: SharePageProps) {
       <div className="share-page-inner">
         <Link className="share-page-brand" href="/">
           <span className="brand-mark" aria-hidden="true">
-            ✳
+            <Icon name="paw" size={25} solid />
           </span>
           <span>
             <strong>ZOONOTE</strong>
@@ -56,13 +57,15 @@ export default async function SharePage({ params }: SharePageProps) {
           </span>
         </Link>
         <article className="shared-note-card">
-          <div className="shared-note-kicker">SHARED FIELD NOTE</div>
+          <p className="shared-note-kicker">
+            {post.visibility === "unlisted" ? "リンク限定の来園ノート" : "来園ノート"}
+          </p>
           <div className="shared-note-meta">
             <span>{post.zooName}</span>
             <span>{post.visitedAt}</span>
           </div>
           <h1>{post.title}</h1>
-          <p className="shared-note-author">by {post.authorName}</p>
+          <p className="shared-note-author">{post.authorName}</p>
           {post.mediaUrl ? (
             <Image
               className="shared-note-image"
@@ -75,8 +78,10 @@ export default async function SharePage({ params }: SharePageProps) {
           ) : null}
           <p className="shared-note-body">{post.body}</p>
           <div className="shared-note-footer">
-            <span>♡ {post.likeCount}</span>
-            <Link href="/">自分の来園ノートをつくる ↗</Link>
+            <span>
+              <Icon name="heart" size={16} /> {post.likeCount}
+            </span>
+            <Link href="/">自分の来園ノートをつくる</Link>
           </div>
         </article>
       </div>
