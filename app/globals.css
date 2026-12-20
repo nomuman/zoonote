@@ -627,6 +627,25 @@ nav [aria-current="page"] {
   flex-wrap: wrap;
   gap: 0.65rem;
 }
+.backup-password {
+  max-width: 30rem;
+  margin: 1.5rem 0;
+}
+.backup-password label {
+  margin-top: 0.9rem;
+}
+.backup-password .inline-actions {
+  margin-block: 1.35rem 1rem;
+}
+.backup-password details {
+  border-top: 1px solid var(--line);
+  color: var(--secondary);
+  font-size: 0.9rem;
+}
+.backup-password summary {
+  cursor: pointer;
+  padding-block: 0.85rem;
+}
 #backup-title {
   scroll-margin-top: 1rem;
 }
