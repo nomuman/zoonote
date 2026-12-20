@@ -139,11 +139,11 @@ function unique(values: readonly (number | string)[]) {
   return new Set(values).size === values.length;
 }
 
-function datedId(item: Sighting) {
+export function datedId(item: Sighting) {
   return item.date + "/" + item.id;
 }
 
-function validJournal(value: unknown): value is Journal {
+export function validJournal(value: unknown): value is Journal {
   if (!value || typeof value !== "object") return false;
   const row = value as Record<string, unknown>;
   return (
@@ -230,10 +230,24 @@ export function visitFor(journal: Journal, date: string) {
   };
 }
 
+export function visitHistory(journal: Journal) {
+  type Visit = { date: string; sightings: Sighting[]; notes: Note[] };
+  const visits = new Map<string, Visit>();
+  function day(date: string) {
+    let visit = visits.get(date);
+    if (!visit) {
+      visit = { date, sightings: [], notes: [] };
+      visits.set(date, visit);
+    }
+    return visit;
+  }
+  for (const row of journal.sightings) day(row.date).sightings.push(row);
+  for (const note of journal.notes) day(note.date).notes.push(note);
+  return [...visits.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+
 export function recordedDates(journal: Journal) {
-  return Array.from(new Set([...journal.sightings, ...journal.notes].map((row) => row.date)))
-    .sort()
-    .reverse();
+  return visitHistory(journal).map(({ date }) => date);
 }
 
 function sameNote(a: Note, b: Note) {
@@ -255,15 +269,15 @@ export function removeNote(journal: Journal, note: Note): Journal {
 }
 
 export function journalText(journal: Journal, animals: ReadonlyArray<{ id: number; name: string }>) {
-  const nameOf = (id: number) => animals.find((row) => row.id === id)?.name ?? "動物名不明";
+  const names = new Map(animals.map(({ id, name }) => [id, name]));
+  const nameOf = (id: number) => names.get(id) ?? "動物名不明";
   const lines = [
     "どうぶつ園ノート",
     "お気に入り　" + (journal.favorite.map(nameOf).join("、") || "なし"),
     "次回見たい　" + (journal.nextVisit.map(nameOf).join("、") || "なし"),
   ];
-  for (const date of recordedDates(journal)) {
-    const visit = visitFor(journal, date);
-    lines.push("", date || "日付不明");
+  for (const visit of visitHistory(journal)) {
+    lines.push("", visit.date || "日付不明");
     for (const row of visit.sightings) lines.push([row.time, nameOf(row.id)].filter(Boolean).join(" "));
     for (const note of visit.notes)
       lines.push([note.time, note.area, note.title].filter(Boolean).join(" "), note.text);
@@ -271,7 +285,7 @@ export function journalText(journal: Journal, animals: ReadonlyArray<{ id: numbe
   return lines.join("\n") + "\n";
 }
 
-function normalized(text: string) {
+export function normalized(text: string) {
   return text
     .normalize("NFKC")
     .toLowerCase()

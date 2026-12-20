@@ -5,6 +5,7 @@ import { initialAnimals } from "../lib/animals";
 import { isVisitDate, visitFor, type Note } from "../lib/notebook";
 import { Community } from "./community";
 import { Icon } from "./icons";
+import { JournalBackup } from "./journal-backup";
 import { Notes } from "./notes";
 import { Observations } from "./observations";
 import { useJournal } from "./use-journal";
@@ -19,7 +20,7 @@ function sectionFromHash(): Section {
 }
 
 export default function Home() {
-  const { journal, status, date, today, selectDate, save, clear, message, setMessage } = useJournal();
+  const { journal, status, date, today, selectDate, save, restore, clear, message, setMessage } = useJournal();
   const [section, setSection] = useState<Section>("animals");
   const [visitedCommunity, setVisitedCommunity] = useState(false);
   const [draft, setDraft] = useState<Note | null>(null);
@@ -188,7 +189,7 @@ export default function Home() {
               {status === "conflict"
                 ? "別のタブで記録が更新されたため、自動保存を停止しました。"
                 : "このブラウザの保存領域を読み書きできないため、自動保存を停止しました。"}
-              変更を残すには、ページを閉じる前に記録をテキストで保存してください。入力途中のメモは「メモを残す」を押してから書き出してください。
+              入力中のメモを確定し、ページを閉じる前に「履歴」でバックアップを保存してください。テキストでも書き出せます。
             </p>
             <button className="secondary" onClick={() => exportBook(journal, animals)}>
               <Icon name="download" />
@@ -228,17 +229,32 @@ export default function Home() {
         </div>
         {section === "history" && (
           <div className="history-wrap">
-            <h1>来園の履歴</h1>
+            <div className="history-heading">
+              <h1>来園の履歴</h1>
+              {!confirmClear && (
+                <button className="plain" onClick={() => document.getElementById("backup-title")?.focus()}>
+                  記録を引き継ぐ
+                </button>
+              )}
+            </div>
             <History journal={journal} animals={animals} openDay={chooseDate} />
+            {!confirmClear && (
+              <JournalBackup
+                journal={journal}
+                canImport={status === "ready"}
+                hasDraft={!!draft?.text.trim()}
+                restore={restore}
+              />
+            )}
             <section className="manage">
               <h2>記録の保存先</h2>
               <p>
-                観察メモはこのブラウザを使う人が読めます。以前の形式で保存した内容もここに残ります。ブラウザのデータを消すと元に戻せません。
+                観察メモはこのブラウザを使う人が読めます。ブラウザのデータを消す前に、必要な記録をバックアップしてください。
               </p>
               {confirmClear ? (
                 <div role="group" aria-label="全期間の削除">
                   <p>
-                    旧版を含むすべての観察メモ、動物の印、追加した動物をこのブラウザから消します。共有した投稿と保存済みのテキストファイルは残ります。元に戻せません。
+                    旧版を含むすべての観察メモ、動物の印、追加した動物をこのブラウザから消します。共有した投稿と保存済みのファイルは残ります。この操作は取り消せません。
                   </p>
                   <div className="inline-actions">
                     <button className="secondary" onClick={() => setConfirmClear(false)}>
