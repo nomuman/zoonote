@@ -25,7 +25,7 @@
 
 手元のメモと投稿フォームは別々です。共有する場合だけ、動物園名・来園日・タイトル・本文を入力し、必要なら写真を添えます。共有にはChatGPTでのサインインが必要です。共有前に写真と公開範囲を確認します。初期値はリンク限定です。投稿後は「自分の投稿を見る」からリンク限定のノートも削除できます。
 
-フォームで選べるのは3 MB以下のJPEG・PNG・WebPです。ブラウザで画像を描き直し、長辺を最大2,560ピクセルに縮小してから送信します。撮影時のExifやファイル名を引き継ぎません。写り込んだ顔や名札は残るので、共有前に確認してください。
+フォームで選べるのは3 MB以下のJPEG・PNG・WebPです。ブラウザで画像を描き直し、長辺を最大2,560ピクセルに縮小してから送信します。ブラウザが変換時に加えるExifも取り除き、サーバーと同じ検査を通った写真を確認画面に表示します。元のファイル名は送りません。写り込んだ顔や名札は残るので、共有前に確認してください。
 
 アカウントの名前とメールアドレスは他の人に表示せず、投稿者名は「来園者」と表示します。新規投稿時には利用者IDで所有者を判定します。古いデータベースの保存値、既存の写真や閲覧者が保存したコピーは、この変更で消去されません。
 
@@ -65,9 +65,11 @@ npm test
 ```sh
 npx playwright install --only-shell chromium
 npm run test:browser
+npx playwright install webkit
+PLAYWRIGHT_BROWSER=webkit npm run test:browser
 ```
 
-[操作テスト](tests/browser.test.mjs)はローカルのWorkerを使います。日付をまたぐ入力、再読み込み、通信の再試行、撮影情報を除いた写真と公開範囲をテスト用の送信先で確認します。
+[操作テスト](tests/browser.test.mjs)はローカルのWorkerを使います。日付をまたぐ入力、再読み込み、通信の再試行を確認します。JPEG・PNG・WebPをローカルの投稿APIに送り、確認画面の写真と保存内容が一致すること、リンク限定の投稿が公開一覧に載らないことを確かめます。
 
 ## コードの構成
 
@@ -75,7 +77,7 @@ npm run test:browser
 |---|---|
 | [app](app) | 画面、投稿・画像・管理用API、認証ヘルパー |
 | [lib/notebook.ts](lib/notebook.ts) | 来園記録、旧版データの読み込み、検索と書き出し |
-| [lib/photo.ts](lib/photo.ts) | ブラウザでの写真の変換 |
+| [lib/photo.ts](lib/photo.ts)・[lib/photo-content.ts](lib/photo-content.ts) | 写真の変換と撮影情報の検査 |
 | [lib/social.ts](lib/social.ts) | 投稿、ユーザー、通報などのデータ処理 |
 | [db](db) / [drizzle](drizzle) | D1スキーマとマイグレーション |
 | [worker](worker) | Cloudflare Workerの入口 |
