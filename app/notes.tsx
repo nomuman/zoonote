@@ -1,0 +1,160 @@
+import { useState, type FormEvent } from "react";
+import { putNote, removeNote, type Animal, type Journal, type Note } from "../lib/notebook";
+import { Icon } from "./icons";
+import { visitLabel } from "./visit-history";
+
+type Props = {
+  date: string;
+  today: string;
+  journal: Journal;
+  notes: Note[];
+  animals: Animal[];
+  draft: Note | null;
+  change: (note: Note | null) => void;
+  save: (book: Journal, label: string) => void;
+  disabled: boolean;
+};
+
+export function Notes({ date, today, journal, notes, animals, draft, change, save, disabled }: Props) {
+  const [toDelete, setToDelete] = useState<Note | null>(null);
+  const [error, setError] = useState("");
+  const selected = draft ?? { id: 0, area: "来園メモ", date, time: "", text: "" };
+  const areas = Array.from(
+    new Set([
+      "来園メモ",
+      ...animals.map((row) => row.name),
+      ...animals.map((row) => row.area).filter(Boolean),
+      selected.area,
+    ]),
+  );
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected.text.trim()) {
+      setError("観察したことを入力してください。");
+      return;
+    }
+    if (selected.date !== date) return;
+    const entry = selected.id
+      ? selected
+      : {
+          ...selected,
+          id: Date.now(),
+          time:
+            date === today
+              ? new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })
+              : "",
+        };
+    save(putNote(journal, entry), selected.id ? "メモを変更しました" : "メモを残しました");
+    change(null);
+    setError("");
+  }
+  function edit(note: Note) {
+    if (draft?.text.trim() && !window.confirm("入力中の内容を破棄して、保存済みのメモを開きますか？")) return;
+    setToDelete(null);
+    setError("");
+    change(note);
+    document.getElementById("memo-text")?.focus();
+  }
+  return (
+    <aside className="notes-panel" id="notebook" aria-label="このブラウザの観察メモ">
+      <form onSubmit={submit} className="notepad">
+        <h2 id="memo-title">{selected.id ? "メモを編集" : "メモを書く"}</h2>
+        <p className="note-scope">
+          <Icon name="lock" size={15} />
+          自分用のメモです。投稿されません。
+        </p>
+        {!date && disabled && notes.length > 0 && (
+          <p className="muted">
+            以前のメモは下の「編集」から直せます。新しく書くときは来園日を選んでください。
+          </p>
+        )}
+        <label htmlFor="memo-area">動物・エリア</label>
+        <select
+          id="memo-area"
+          disabled={disabled}
+          value={selected.area}
+          onChange={(e) => change({ ...selected, area: e.target.value })}
+        >
+          {areas.map((area) => (
+            <option key={area}>{area}</option>
+          ))}
+        </select>
+        <label htmlFor="memo-text">{visitLabel(date)}の観察</label>
+        <textarea
+          rows={4}
+          disabled={disabled}
+          id="memo-text"
+          placeholder="キリンが舌を枝に巻きつけていた。"
+          value={selected.text}
+          onChange={(e) => {
+            setError("");
+            change({ ...selected, text: e.target.value });
+          }}
+        />
+        {error && (
+          <p role="alert" className="warning">
+            {error}
+          </p>
+        )}
+        <button className="primary submit-button" type="submit" disabled={disabled || date !== selected.date}>
+          <Icon name={selected.id ? "check" : "plus"} />
+          {selected.id ? "変更を保存" : "メモを残す"}
+        </button>
+        {!!selected.id && (
+          <button
+            type="button"
+            className="plain"
+            onClick={() => {
+              setError("");
+              change(null);
+            }}
+          >
+            キャンセル
+          </button>
+        )}
+      </form>
+      <section className="timeline" aria-labelledby="timeline-title">
+        <h2 id="timeline-title">
+          観察メモ <span>{notes.length}件</span>
+        </h2>
+        {notes.length === 0 && <p className="muted">この日のメモはまだありません。</p>}
+        {notes.map((note) => (
+          <article className="timeline-item" key={note.id}>
+            <h3>
+              {note.area}
+              {note.title && "　" + note.title} <time>{note.time}</time>
+            </h3>
+            <p>{note.text}</p>
+            {toDelete?.id === note.id ? (
+              <div role="group" aria-label="メモの削除">
+                <p>このメモを削除しますか？</p>
+                <button
+                  className="delete-button"
+                  onClick={() => {
+                    save(removeNote(journal, note), "メモを削除しました");
+                    if (selected.id === note.id) change(null);
+                    setToDelete(null);
+                  }}
+                >
+                  このメモを削除
+                </button>
+                <button className="plain" onClick={() => setToDelete(null)}>
+                  キャンセル
+                </button>
+              </div>
+            ) : (
+              <div className="inline-actions">
+                <button className="plain" onClick={() => edit(note)}>
+                  編集
+                </button>
+                <button className="delete-button" onClick={() => setToDelete(note)}>
+                  削除
+                </button>
+              </div>
+            )}
+          </article>
+        ))}
+      </section>
+    </aside>
+  );
+}
