@@ -28,7 +28,7 @@ type Props = {
   today: string;
   disabled: boolean;
   save: (journal: Journal, message: string) => void;
-  note: (area: string) => void;
+  note: (animal: Animal) => void;
 };
 
 export function Observations({ journal, animals, sightings, date, today, disabled, save, note }: Props) {
@@ -38,27 +38,31 @@ export function Observations({ journal, animals, sightings, date, today, disable
   const [editing, setEditing] = useState<Animal | null>(null);
   const [problem, setProblem] = useState("");
   const seen = new Map(sightings.map((row) => [row.id, row.time]));
-  const counts = {
-    all: animals.length,
-    seen: seen.size,
-    favorite: journal.favorite.length,
-    nextVisit: journal.nextVisit.length,
-  };
-  const visible = animals.filter(
+  const candidates = animals.filter(
     (animal) =>
-      (!category || (animal.category ?? "追加した動物") === category) &&
-      (filter === "all" || (filter === "seen" ? seen.has(animal.id) : journal[filter].includes(animal.id))) &&
-      matchingAnimal(animal, query),
+      (!category || (animal.category ?? "追加した動物") === category) && matchingAnimal(animal, query),
   );
+  const favorites = new Set(journal.favorite);
+  const plans = new Set(journal.nextVisit);
+  const lists = {
+    all: candidates,
+    seen: candidates.filter((animal) => seen.has(animal.id)),
+    favorite: candidates.filter((animal) => favorites.has(animal.id)),
+    nextVisit: candidates.filter((animal) => plans.has(animal.id)),
+  };
+  const visible = lists[filter];
+  const options = filters.filter(({ key }) => key === "all" || key === filter || lists[key].length > 0);
+
   function resetFilters() {
     setQuery("");
     setCategory("");
     setFilter("all");
+    document.getElementById("animal-search")?.focus();
   }
-  function update(id: number, key: "seen" | "favorite" | "nextVisit", message: string) {
+  function update(id: number, key: Exclude<Filter, "all">) {
     const time =
       date === today ? new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }) : "";
-    save(toggleMark(journal, date, id, key, time), message);
+    save(toggleMark(journal, date, id, key, time), "");
   }
   function openEditor(animal: Animal) {
     setProblem("");
@@ -158,19 +162,21 @@ export function Observations({ journal, animals, sightings, date, today, disable
           ))}
         </select>
       </div>
-      <div className="filters" role="group" aria-label="動物を絞り込む">
-        {filters.map((item) => (
-          <button aria-pressed={filter === item.key} key={item.key} onClick={() => setFilter(item.key)}>
-            {item.label} <span>{counts[item.key]}</span>
-          </button>
-        ))}
-      </div>
+      {options.length > 1 && (
+        <div className="filters" role="group" aria-label="動物を絞り込む">
+          {options.map((item) => (
+            <button aria-pressed={filter === item.key} key={item.key} onClick={() => setFilter(item.key)}>
+              {item.label} <span>{lists[item.key].length}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="animal-list">
         {visible.map((animal) => {
           const { id, name } = animal;
           const checked = seen.has(id);
-          const favorite = journal.favorite.includes(id);
-          const plan = journal.nextVisit.includes(id);
+          const favorite = favorites.has(id);
+          const plan = plans.has(id);
           return (
             <article className="animal-row" key={id}>
               <Portrait id={id} />
@@ -186,24 +192,25 @@ export function Observations({ journal, animals, sightings, date, today, disable
                 aria-label={name + "を見た"}
                 aria-pressed={checked}
                 disabled={disabled}
-                onClick={() =>
-                  update(id, "seen", checked ? name + "の記録を取り消しました" : name + "を記録しました")
-                }
+                onClick={() => update(id, "seen")}
               >
                 <Icon name={checked ? "check" : "eye"} />
                 {checked && seen.get(id) ? seen.get(id) : "見た"}
               </button>
               <div className="animal-actions">
-                <button aria-label={name + "のメモを書く"} onClick={() => note(name)} disabled={disabled}>
+                <button
+                  id={"note-" + id}
+                  aria-label={name + "のメモを書く"}
+                  onClick={() => note(animal)}
+                  disabled={disabled}
+                >
                   <Icon name="note" size={17} />
                   メモ
                 </button>
                 <button
                   aria-label={name + "をお気に入り"}
                   aria-pressed={favorite}
-                  onClick={() =>
-                    update(id, "favorite", favorite ? "お気に入りから外しました" : "お気に入りに追加しました")
-                  }
+                  onClick={() => update(id, "favorite")}
                   disabled={disabled}
                 >
                   <Icon name="heart" size={17} solid={favorite} />
@@ -212,13 +219,7 @@ export function Observations({ journal, animals, sightings, date, today, disable
                 <button
                   aria-label={name + "を次回見たい"}
                   aria-pressed={plan}
-                  onClick={() =>
-                    update(
-                      id,
-                      "nextVisit",
-                      plan ? "次回のリストから外しました" : "次回のリストに追加しました",
-                    )
-                  }
+                  onClick={() => update(id, "nextVisit")}
                   disabled={disabled}
                 >
                   <Icon name="bookmark" size={17} solid={plan} />
@@ -235,10 +236,8 @@ export function Observations({ journal, animals, sightings, date, today, disable
         })}
         {visible.length === 0 && (
           <div className="empty">
-            <p>
-              {query
-                ? "一致する動物がいません。動物を追加することもできます。"
-                : "この条件に合う動物はまだいません。"}
+            <p role="status">
+              {candidates.length ? "この印をつけた動物はいません。" : "一致する動物がいません。"}
             </p>
             <button className="secondary" onClick={resetFilters}>
               すべての動物を見る

@@ -28,12 +28,6 @@ const paths = {
   down: <path d="M5 12h14m-7-7 7 7-7 7" />,
   upload: <path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5" />,
   download: <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />,
-  calendar: (
-    <>
-      <rect x="3" y="5" width="18" height="16" rx="2" />
-      <path d="M7 3v4m10-4v4M3 10h18" />
-    </>
-  ),
   lock: (
     <>
       <rect x="5" y="10" width="14" height="11" rx="2" />

@@ -19,6 +19,7 @@ export function Notes({ date, today, journal, notes, animals, draft, change, sav
   const [toDelete, setToDelete] = useState<Note | null>(null);
   const [error, setError] = useState("");
   const selected = draft ?? { id: 0, area: "来園メモ", date, time: "", text: "" };
+  const prompt = animals.find((animal) => animal.name === selected.area)?.note;
   const areas = Array.from(
     new Set([
       "来園メモ",
@@ -46,6 +47,7 @@ export function Notes({ date, today, journal, notes, animals, draft, change, sav
         };
     save(putNote(journal, entry), selected.id ? "メモを変更しました" : "メモを残しました");
     change(null);
+    setToDelete(null);
     setError("");
   }
   function edit(note: Note) {
@@ -53,15 +55,15 @@ export function Notes({ date, today, journal, notes, animals, draft, change, sav
     setToDelete(null);
     setError("");
     change(note);
-    document.getElementById("memo-text")?.focus();
+    requestAnimationFrame(() => document.getElementById("memo-text")?.focus());
   }
   return (
     <aside className="notes-panel" id="notebook" aria-label="このブラウザの観察メモ">
       <form onSubmit={submit} className="notepad">
-        <h2 id="memo-title">{selected.id ? "メモを編集" : "メモを書く"}</h2>
-        <p className="note-scope">
+        <h2 id="memo-title">{selected.id ? "メモを編集" : "観察メモ"}</h2>
+        <p className="note-scope" id="memo-scope">
           <Icon name="lock" size={15} />
-          自分用のメモです。投稿されません。
+          このメモは共有されません。
         </p>
         {!date && disabled && notes.length > 0 && (
           <p className="muted">
@@ -80,11 +82,13 @@ export function Notes({ date, today, journal, notes, animals, draft, change, sav
           ))}
         </select>
         <label htmlFor="memo-text">{visitLabel(date)}の観察</label>
+        {prompt && <p id="memo-prompt">{prompt}</p>}
         <textarea
           rows={4}
           disabled={disabled}
           id="memo-text"
-          placeholder="キリンが舌を枝に巻きつけていた。"
+          aria-describedby={prompt ? "memo-prompt memo-scope" : "memo-scope"}
+          placeholder={prompt ? "気づいたこと" : "例　ペンギンが水に入る前に羽を振った。"}
           value={selected.text}
           onChange={(e) => {
             setError("");
@@ -100,61 +104,67 @@ export function Notes({ date, today, journal, notes, animals, draft, change, sav
           <Icon name={selected.id ? "check" : "plus"} />
           {selected.id ? "変更を保存" : "メモを残す"}
         </button>
-        {!!selected.id && (
+        {draft && (draft.id !== 0 || !!draft.text) && (
           <button
             type="button"
             className="plain"
             onClick={() => {
+              const original = notes.find((note) => note.id === selected.id);
+              const edited = original
+                ? selected.text !== original.text || selected.area !== original.area
+                : !!selected.text.trim();
+              if (edited && !window.confirm("保存していない変更を破棄しますか？")) return;
               setError("");
               change(null);
             }}
           >
-            キャンセル
+            {selected.id ? "編集をやめる" : "下書きを破棄"}
           </button>
         )}
       </form>
-      <section className="timeline" aria-labelledby="timeline-title">
-        <h2 id="timeline-title">
-          観察メモ <span>{notes.length}件</span>
-        </h2>
-        {notes.length === 0 && <p className="muted">この日のメモはまだありません。</p>}
-        {notes.map((note) => (
-          <article className="timeline-item" key={note.id}>
-            <h3>
-              {note.area}
-              {note.title && "　" + note.title} <time>{note.time}</time>
-            </h3>
-            <p>{note.text}</p>
-            {toDelete?.id === note.id ? (
-              <div role="group" aria-label="メモの削除">
-                <p>このメモを削除しますか？</p>
-                <button
-                  className="delete-button"
-                  onClick={() => {
-                    save(removeNote(journal, note), "メモを削除しました");
-                    if (selected.id === note.id) change(null);
-                    setToDelete(null);
-                  }}
-                >
-                  このメモを削除
-                </button>
-                <button className="plain" onClick={() => setToDelete(null)}>
-                  キャンセル
-                </button>
-              </div>
-            ) : (
-              <div className="inline-actions">
-                <button className="plain" onClick={() => edit(note)}>
-                  編集
-                </button>
-                <button className="delete-button" onClick={() => setToDelete(note)}>
-                  削除
-                </button>
-              </div>
-            )}
-          </article>
-        ))}
-      </section>
+      {notes.length > 0 && (
+        <section className="timeline" aria-labelledby="timeline-title">
+          <h2 id="timeline-title">
+            保存したメモ <span>{notes.length}件</span>
+          </h2>
+          {notes.map((note) => (
+            <article className="timeline-item" key={note.id} id={"entry-" + note.id} tabIndex={-1}>
+              <h3>
+                {note.area}
+                {note.title && "　" + note.title} <time>{note.time}</time>
+              </h3>
+              <p>{note.text}</p>
+              {toDelete?.id === note.id ? (
+                <div role="group" aria-label="メモの削除">
+                  <p>このメモを削除しますか？</p>
+                  <button
+                    className="delete-button"
+                    onClick={() => {
+                      save(removeNote(journal, note), "メモを削除しました");
+                      if (selected.id === note.id) change(null);
+                      setToDelete(null);
+                    }}
+                  >
+                    このメモを削除
+                  </button>
+                  <button className="plain" onClick={() => setToDelete(null)}>
+                    キャンセル
+                  </button>
+                </div>
+              ) : (
+                <div className="inline-actions">
+                  <button className="plain" onClick={() => edit(note)}>
+                    編集
+                  </button>
+                  <button className="delete-button" onClick={() => setToDelete(note)}>
+                    削除
+                  </button>
+                </div>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
     </aside>
   );
 }

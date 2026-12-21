@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { initialAnimals } from "../lib/animals";
-import { isVisitDate, visitFor, type Note } from "../lib/notebook";
+import { isVisitDate, visitFor, type Animal, type Note } from "../lib/notebook";
 import { Community } from "./community";
 import { Icon } from "./icons";
 import { JournalBackup } from "./journal-backup";
@@ -20,10 +20,13 @@ function sectionFromHash(): Section {
 }
 
 export default function Home() {
-  const { journal, status, date, today, selectDate, save, restore, clear, message, setMessage } = useJournal();
+  const { journal, status, date, today, selectDate, save, restore, clear, message, setMessage } =
+    useJournal();
   const [section, setSection] = useState<Section>("animals");
   const [historyQuery, setHistoryQuery] = useState("");
   const [visitedCommunity, setVisitedCommunity] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const noteOrigin = useRef<number | null>(null);
   const [draft, setDraft] = useState<Note | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const animals = [...initialAnimals, ...journal.species];
@@ -31,11 +34,14 @@ export default function Home() {
   const loading = status === "loading";
   const isToday = loading || date === today;
   const shown = section === "animals";
+  const hasRecords = Object.values(journal).some((rows) => rows.length > 0);
+  const hasVisit = current.notes.length > 0 || current.sightings.length > 0;
 
   useEffect(() => {
     const sync = () => {
       if (window.location.hash === "#main-content") return;
       const destination = sectionFromHash();
+      setWriting(false);
       setSection(destination);
       if (destination === "community") setVisitedCommunity(true);
       setConfirmClear(false);
@@ -58,6 +64,7 @@ export default function Home() {
   }, [draft?.text]);
 
   function move(to: Section, keepMessage = false) {
+    setWriting(false);
     if (to !== section) {
       window.history.pushState(null, "", "#" + to);
       setSection(to);
@@ -68,28 +75,62 @@ export default function Home() {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
-  function chooseDate(next: string) {
+  function chooseDate(next: string, noteId?: number) {
     if (
       next !== date &&
       draft?.text.trim() &&
       !window.confirm("日付を変更すると入力中のメモが消えます。移動しますか？")
     )
       return;
-    if (next !== date) setDraft(null);
+    if (next !== date) {
+      setWriting(false);
+      setDraft(null);
+      noteOrigin.current = null;
+    }
     selectDate(next === today ? null : next);
     if (section !== "animals") move("animals");
+    if (noteId !== undefined) {
+      requestAnimationFrame(() => {
+        const entry = document.getElementById("entry-" + noteId);
+        entry?.scrollIntoView({ block: "start" });
+        entry?.focus({ preventScroll: true });
+      });
+    }
   }
 
-  function compose(area?: string) {
+  function finishNote() {
+    setDraft(null);
+    if (date === today) selectDate(null);
+    returnToList();
+    noteOrigin.current = null;
+  }
+
+  function returnToList() {
+    setWriting(false);
+    if (!writing || section !== "animals") return;
+    const id = noteOrigin.current;
+    const selector = id === null ? "animal-search" : "note-" + id;
+    requestAnimationFrame(() => {
+      const button = document.getElementById(selector) ?? document.getElementById("animal-search");
+      button?.scrollIntoView({ block: "center" });
+      button?.focus({ preventScroll: true });
+    });
+  }
+
+  function compose(animal?: Animal) {
+    const area = animal?.name;
     if (area && draft?.text.trim() && draft.area !== area) {
       if (!window.confirm("入力中の内容を破棄して、別の動物のメモを開きますか？")) return;
     }
+    if (animal) noteOrigin.current = animal.id;
     if (!date && !draft) selectDate(null);
     if (area && area !== draft?.area) {
       selectDate(date);
       setDraft({ id: 0, date, area, text: "", time: "" });
     }
     if (section !== "animals") move("animals");
+    setMessage("");
+    setWriting(true);
     requestAnimationFrame(() => {
       const field = document.getElementById("memo-text");
       field?.scrollIntoView({ block: "center" });
@@ -97,7 +138,7 @@ export default function Home() {
     });
   }
   return (
-    <main className="site-shell">
+    <main className="site-shell" data-writing={writing}>
       <a href="#main-content" className="skip">
         本文へ移動
       </a>
@@ -131,9 +172,14 @@ export default function Home() {
             </button>
           ))}
         </nav>
-        <button type="button" className="primary top-note" onClick={() => compose()} disabled={loading}>
-          <Icon name="note" />
-          メモを書く
+        <button
+          type="button"
+          className="primary top-note"
+          onClick={() => (writing ? returnToList() : compose())}
+          disabled={loading}
+        >
+          {!writing && <Icon name="note" />}
+          {writing ? "一覧に戻る" : draft?.text.trim() ? "書きかけに戻る" : "メモを書く"}
         </button>
       </header>
       <div id="main-content" tabIndex={-1}>
@@ -141,22 +187,24 @@ export default function Home() {
           <header className="cover">
             <div className="cover-copy">
               <h1>{isToday ? "今日の来園ノート" : date ? visitLabel(date) + "の記録" : "日付不明の記録"}</h1>
-              <p>{isToday ? "キリンは、どうやって葉をつまむ？" : "以前の記録を開いています。"}</p>
-              <div className="cover-count">
-                <span>
-                  <Icon name="eye" size={18} />
-                  見た動物 <b>{current.sightings.length}</b> 種類
-                </span>
-                <span>
-                  <Icon name="note" size={17} />
-                  メモ <b>{current.notes.length}</b> 件
-                </span>
-              </div>
+              {hasVisit ? (
+                <div className="cover-count">
+                  <span>
+                    <Icon name="eye" size={18} />
+                    見た動物 <b>{current.sightings.length}</b> 種類
+                  </span>
+                  <span>
+                    <Icon name="note" size={17} />
+                    メモ <b>{current.notes.length}</b> 件
+                  </span>
+                </div>
+              ) : (
+                <p>キリンは、どうやって葉をつまむ？</p>
+              )}
             </div>
           </header>
           <div className="datebar">
             <label className="date-field">
-              <Icon name="calendar" size={18} />
               来園日
               <input
                 id="visit-date"
@@ -199,7 +247,7 @@ export default function Home() {
           </div>
         )}
         <div hidden={!shown}>
-          <div className="notebook-layout">
+          <div className="notebook-layout" key={date}>
             <Observations
               journal={journal}
               animals={animals}
@@ -219,12 +267,15 @@ export default function Home() {
               disabled={loading || (!date && !draft?.id)}
               draft={draft}
               change={(next) => {
-                if (next && draft === null) selectDate(date);
-                if (!next && date === today) selectDate(null);
+                if (!next) return finishNote();
+                if (next.id && next.id !== draft?.id) {
+                  noteOrigin.current = null;
+                  setWriting(true);
+                }
+                if (!draft) selectDate(date);
                 setDraft(next);
               }}
               save={save}
-              key={date}
             />
           </div>
         </div>
@@ -232,7 +283,7 @@ export default function Home() {
           <div className="history-wrap">
             <div className="history-heading">
               <h1>来園の履歴</h1>
-              {!confirmClear && (
+              {!confirmClear && hasRecords && (
                 <button className="plain" onClick={() => document.getElementById("backup-title")?.focus()}>
                   記録を引き継ぐ
                 </button>
@@ -242,62 +293,64 @@ export default function Home() {
               journal={journal}
               animals={animals}
               openDay={chooseDate}
+              startVisit={() => move("animals")}
               query={historyQuery}
               setQuery={setHistoryQuery}
             />
             {!confirmClear && (
               <JournalBackup
                 journal={journal}
+                hasEntries={hasRecords}
                 canImport={status === "ready"}
                 hasDraft={!!draft?.text.trim()}
                 restore={restore}
               />
             )}
-            <section className="manage">
-              <h2>記録の保存先</h2>
-              <p>
-                観察メモはこのブラウザを使う人が読めます。ブラウザのデータを消す前に、必要な記録をバックアップしてください。
-              </p>
-              {confirmClear ? (
-                <div role="group" aria-label="全期間の削除">
-                  <p>
-                    旧版を含むすべての観察メモ、動物の印、追加した動物をこのブラウザから消します。共有した投稿と保存済みのファイルは残ります。この操作は取り消せません。
-                  </p>
-                  <div className="inline-actions">
-                    <button className="secondary" onClick={() => setConfirmClear(false)}>
-                      キャンセル
-                    </button>
-                    <button
-                      className="delete-button"
-                      onClick={() => {
-                        if (clear()) {
-                          setHistoryQuery("");
-                          setDraft(null);
-                          setConfirmClear(false);
-                          move("animals", true);
-                        }
-                      }}
-                    >
-                      すべて削除する
-                    </button>
+            {hasRecords && (
+              <section className="manage">
+                <h2>記録の保存先</h2>
+                <p>
+                  観察メモはこのブラウザを使う人が読めます。ブラウザのデータを消す前に、必要な記録をバックアップしてください。
+                </p>
+                {confirmClear ? (
+                  <div role="group" aria-label="全期間の削除">
+                    <p>
+                      旧版を含むすべての観察メモ、動物の印、追加した動物をこのブラウザから消します。共有した投稿と保存済みのファイルは残ります。この操作は取り消せません。
+                    </p>
+                    <div className="inline-actions">
+                      <button className="secondary" onClick={() => setConfirmClear(false)}>
+                        キャンセル
+                      </button>
+                      <button
+                        className="delete-button"
+                        onClick={() => {
+                          if (clear()) {
+                            noteOrigin.current = null;
+                            setHistoryQuery("");
+                            setDraft(null);
+                            setConfirmClear(false);
+                            move("animals", true);
+                          }
+                        }}
+                      >
+                        すべて削除する
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <button
-                  className="delete-button"
-                  disabled={status !== "ready"}
-                  onClick={() => setConfirmClear(true)}
-                >
-                  このブラウザの記録を削除
-                </button>
-              )}
-            </section>
+                ) : (
+                  <button
+                    className="delete-button"
+                    disabled={status !== "ready"}
+                    onClick={() => setConfirmClear(true)}
+                  >
+                    このブラウザの記録を削除
+                  </button>
+                )}
+              </section>
+            )}
           </div>
         )}
-        <div hidden={section !== "community"}>
-          {section === "community" && <h1 className="page-heading">ノートの共有</h1>}
-          {visitedCommunity && today && <Community date={today} />}
-        </div>
+        <div hidden={section !== "community"}>{visitedCommunity && today && <Community date={today} />}</div>
       </div>
       <div className="toast" role="status" aria-live="polite">
         {message}

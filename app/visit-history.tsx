@@ -1,5 +1,12 @@
 import { useMemo, useRef, useState } from "react";
-import { animalSearchText, journalText, normalized, visitHistory, type Animal, type Journal } from "../lib/notebook";
+import {
+  animalSearchText,
+  journalText,
+  normalized,
+  visitHistory,
+  type Animal,
+  type Journal,
+} from "../lib/notebook";
 import { Icon, Portrait } from "./icons";
 
 export function exportBook(journal: Journal, animals: Animal[]) {
@@ -30,12 +37,14 @@ export function History({
   journal,
   animals,
   openDay,
+  startVisit,
   query,
   setQuery,
 }: {
   journal: Journal;
   animals: Animal[];
-  openDay: (date: string) => void;
+  openDay: (date: string, noteId?: number) => void;
+  startVisit: () => void;
   query: string;
   setQuery: (value: string) => void;
 }) {
@@ -66,10 +75,14 @@ export function History({
     requestAnimationFrame(() => document.getElementById("visit-" + first)?.focus());
   }
   return (
-    <section className="history-panel" aria-labelledby="history-title">
-      <h2 id="history-title">これまでの記録</h2>
+    <section className="history-panel" aria-label="来園日ごとの記録">
       {!days.length && (
-        <p>動物に「見た」をつけたり、メモを残したりすると、ここから来園日ごとに読み返せます。</p>
+        <>
+          <p>動物に「見た」をつけるかメモを残すと、ここに来園日が並びます。</p>
+          <button className="primary" onClick={startVisit}>
+            動物の記録を始める
+          </button>
+        </>
       )}
       {days.length > 0 && (
         <>
@@ -86,11 +99,11 @@ export function History({
               onChange={(event) => filterDays(event.target.value)}
             />
           </label>
-          <div className="history-results">
-            <span role="status">
-              {visits.length ? `${days.length}日中 ${visits.length}日` : "一致する記録がありません。"}
-            </span>
-            {query && (
+          {query && (
+            <div className="history-results">
+              <span role="status">
+                {visits.length ? `${days.length}日中 ${visits.length}日` : "一致する記録がありません。"}
+              </span>
               <button
                 className="plain"
                 onClick={() => {
@@ -100,12 +113,17 @@ export function History({
               >
                 検索を解除
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </>
       )}
       {visits.slice(0, limit).map(({ date, sightings, notes, excerpt }) => (
-        <button className="history-row" id={"visit-" + date} key={date} onClick={() => openDay(date)}>
+        <button
+          className="history-row"
+          id={"visit-" + date}
+          key={date}
+          onClick={() => openDay(date, excerpt?.id)}
+        >
           <span className="history-main">
             <strong>{visitLabel(date)}</strong>
             <span>
@@ -126,13 +144,12 @@ export function History({
           以前の記録を表示
         </button>
       )}
-      <p className="muted">
-        テキストには全日分のメモと観察記録が入ります。別の端末で続きを書くには「記録を引き継ぐ」を使います。
-      </p>
-      <button className="secondary" onClick={() => exportBook(journal, animals)}>
-        <Icon name="download" />
-        全日分をテキストで保存
-      </button>
+      {days.length > 0 && (
+        <button className="secondary" onClick={() => exportBook(journal, animals)}>
+          <Icon name="download" />
+          全日分をテキストで保存
+        </button>
+      )}
     </section>
   );
 }

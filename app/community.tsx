@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ShareForm } from "./share-form";
 import { Icon } from "./icons";
 export type CommunityPost = {
@@ -45,6 +45,7 @@ export function Community({ date }: { date: string }) {
   const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
   const [signInPath, setSignInPath] = useState<string | null>(null);
 
+  const composer = useRef<HTMLDetailsElement>(null);
   const [shareSubmitting, setShareSubmitting] = useState(false);
 
   useEffect(() => {
@@ -112,6 +113,7 @@ export function Community({ date }: { date: string }) {
   }
 
   function posted(post: CommunityPost) {
+    if (composer.current) composer.current.open = false;
     if (post.visibility === "unlisted" && !mine) {
       setMine(true);
       setCommunityPosts([post]);
@@ -204,9 +206,7 @@ export function Community({ date }: { date: string }) {
       )}
       <section className="community-section" id="community" aria-labelledby="community-title">
         <div className="section-heading community-heading">
-          <div>
-            <h2 id="community-title">{mine ? "自分の投稿" : "みんなの来園ノート"}</h2>
-          </div>
+          <h1 id="community-title">{mine ? "自分の投稿" : "みんなのノート"}</h1>
           {currentUser && (
             <button
               type="button"
@@ -219,30 +219,31 @@ export function Community({ date }: { date: string }) {
           )}
         </div>
         <div className="community-layout">
-          <article className="share-form-card">
-            <h3>ノートを共有</h3>
-            <p className="share-form-description">
-              ここに入力した内容を共有します。手元の観察メモは自動で投稿されません。
-            </p>
-
-            {!loaded ? null : currentUser ? (
-              <p className="signed-in-note">ほかの人には「{currentUser.displayName}」と表示されます。</p>
-            ) : (
-              <p className="signed-in-note">共有といいねにはChatGPTでのサインインが必要です。</p>
-            )}
+          <article hidden={!loaded} className="share-form-card">
             {currentUser ? (
-              <ShareForm
-                date={date}
-                loading={communityLoading}
-                sending={shareSubmitting}
-                setSending={setShareSubmitting}
-                posted={posted}
-              />
+              <details ref={composer}>
+                <summary>投稿を書く</summary>
+                <p className="signed-in-note">
+                  投稿者名は「{currentUser.displayName}」です。手元の観察メモは投稿に含まれません。
+                </p>
+                <ShareForm
+                  date={date}
+                  loading={communityLoading}
+                  sending={shareSubmitting}
+                  setSending={setShareSubmitting}
+                  posted={posted}
+                />
+              </details>
             ) : (
-              signInPath && (
-                <a className="share-signin-link" href={signInPath}>
-                  サインインして共有する
-                </a>
+              loaded && (
+                <>
+                  <p className="signed-in-note">投稿といいねにはChatGPTへのサインインが必要です。</p>
+                  {signInPath && (
+                    <a className="share-signin-link" href={signInPath}>
+                      サインインして共有する
+                    </a>
+                  )}
+                </>
               )
             )}
           </article>

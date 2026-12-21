@@ -102,6 +102,21 @@ test("visit search finds older notes and animal names without sending the query 
   assert.equal(await rows.count(), 1);
   assert.match(await rows.innerText(), /丸太で眠る/);
   assert.equal(new URL(page.url()).search, "");
+  await rows.press("Enter");
+  await page.waitForFunction(
+    () =>
+      document.activeElement?.textContent?.includes("丸太で眠る") &&
+      document.activeElement.matches(".timeline-item"),
+  );
+  assert.equal(
+    await page.locator(".timeline-item:focus").evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      return bounds.top >= 0 && bounds.bottom <= innerHeight;
+    }),
+    true,
+  );
+  await click("履歴");
+  assert.equal(await field.inputValue(), "れっさー　丸太");
   await field.fill("食事　丸太");
   assert.equal(await rows.count(), 1);
   await field.fill("ライオン");
@@ -137,6 +152,8 @@ test("retrying a failed session lookup restores the share form without losing a 
   await click("みんなのノート");
   await click("読み直す");
   await page.getByRole("button", { name: "自分の投稿を見る" }).waitFor();
+  assert.equal(await page.locator("#share-body").isVisible(), false);
+  await page.getByText("投稿を書く", { exact: true }).click();
   assert.equal(await page.inputValue("#share-body"), "");
   await click("観察する");
   await page.locator(".timeline-item").filter({ hasText: "自分のメモ" }).waitFor();
@@ -209,6 +226,7 @@ for (const mimeType of ["image/jpeg", "image/png", "image/webp"]) {
     await page.fill("#memo-text", "自分用の観察");
     await click("メモを残す");
     await click("みんなのノート");
+    await page.getByText("投稿を書く", { exact: true }).click();
     await page.fill("#share-zoo", "動物園");
     await page.fill("#share-title", "午前の様子");
     await page.fill("#share-body", "日陰で眠っている。");
@@ -238,6 +256,8 @@ for (const mimeType of ["image/jpeg", "image/png", "image/webp"]) {
     await click("共有内容を確認");
     await page.getByRole("dialog").filter({ hasText: "全体に公開しますか" }).waitFor();
     await click("入力に戻る");
+    await page.waitForFunction(() => document.activeElement?.classList.contains("share-submit-button"));
+    assert.equal(await page.inputValue("#share-title"), "午前の様子");
     await page.selectOption("#share-visibility", "unlisted");
     await click("共有内容を確認");
     const dialog = page.getByRole("dialog");
@@ -457,4 +477,51 @@ test("a browser without password protection never falls back to an unprotected d
     .waitFor();
   await click("キャンセル");
   assert.deepEqual(downloads, []);
+});
+
+test("an animal note keeps its prompt, search and return focus while remaining private", async (t) => {
+  const { page, open, click } = await notebook(t);
+  await open();
+  const search = page.locator("#animal-search");
+  const memo = page.getByRole("button", { name: "レッサーパンダのメモを書く" });
+  const text = page.locator("#memo-text");
+  assert.equal(await page.getByRole("group", { name: "動物を絞り込む" }).count(), 0);
+  await search.fill("森　れっさー");
+  await memo.click();
+  await page.waitForFunction(() => document.activeElement?.id === "memo-text");
+  assert.equal(await page.locator("#memo-area").inputValue(), "レッサーパンダ");
+  assert.equal(await search.isVisible(), false);
+  assert.match(await text.getAttribute("aria-describedby"), /memo-prompt/);
+  assert.match(await page.locator("#memo-prompt").innerText(), /しっぽ/);
+  await text.fill("枝に沿ってのびていた");
+  await click("一覧に戻る");
+  assert.equal(await search.isVisible(), true);
+  await click("書きかけに戻る");
+  await click("履歴");
+  await click("書きかけに戻る");
+  assert.equal(await text.inputValue(), "枝に沿ってのびていた");
+  await click("メモを残す");
+  await page.waitForFunction(
+    () => document.activeElement?.getAttribute("aria-label") === "レッサーパンダのメモを書く",
+  );
+  assert.equal(await search.inputValue(), "森　れっさー");
+  assert.equal(await page.locator(".animal-row").count(), 1);
+  await click("履歴");
+  await page.getByRole("button", { name: /枝に沿ってのびていた/ }).waitFor();
+});
+
+test("animal filters count only search results and preserve a way back when a mark is removed", async (t) => {
+  const { page, open, click } = await notebook(t);
+  await open();
+  await click("アミメキリンをお気に入り");
+  await click("レッサーパンダをお気に入り");
+  const search = page.locator("#animal-search");
+  await search.fill("森");
+  const filters = page.getByRole("group", { name: "動物を絞り込む" });
+  await filters.getByRole("button", { name: /お気に入り\s*1/ }).click();
+  assert.equal(await page.locator(".animal-row").count(), 1);
+  await click("レッサーパンダをお気に入り");
+  await click("すべての動物を見る");
+  assert.equal(await search.inputValue(), "");
+  assert.equal(await page.locator(".animal-row").count(), 6);
 });

@@ -280,7 +280,7 @@ nav [aria-current="page"] {
   position: relative;
   display: flex;
   align-items: center;
-  min-height: clamp(236px, 28vw, 335px);
+  min-height: clamp(200px, 19vw, 250px);
   border-radius: 20px;
   overflow: hidden;
   background: #103e30;
@@ -291,7 +291,7 @@ nav [aria-current="page"] {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url("/giraffe.jpg") center 45% / cover no-repeat;
+  background: url("/giraffe.jpg") center 36% / cover no-repeat;
 }
 .cover-copy {
   width: 50%;
@@ -547,6 +547,11 @@ nav [aria-current="page"] {
 .share-form-card label {
   margin: 1rem 0 0.42rem;
 }
+#memo-prompt {
+  margin: 0 0 0.55rem;
+  color: var(--forest);
+  font-weight: 600;
+}
 .notepad textarea,
 .share-form-card textarea {
   line-height: 1.78;
@@ -578,8 +583,13 @@ nav [aria-current="page"] {
   margin-left: 0.35rem;
 }
 .timeline-item {
+  scroll-margin-top: 1.5rem;
   padding: 0.9rem 0 0.35rem;
   border-top: 1px solid var(--line);
+}
+.timeline-item:focus {
+  border-radius: 6px;
+  background: var(--leaf);
 }
 .timeline-item h3 {
   display: flex;
@@ -678,7 +688,13 @@ nav [aria-current="page"] {
 .manage {
   padding-block: 1.4rem;
 }
-.history-panel h2,
+.history-panel .search {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+.history-panel > .secondary {
+  margin-top: 0.75rem;
+}
 .manage h2 {
   font: 700 1.2rem/1.6 system-ui;
   margin: 0 0 0.8rem;
@@ -775,15 +791,14 @@ nav [aria-current="page"] {
   pointer-events: none;
 }
 
-.page-heading {
-  margin: 1.65rem 0;
-}
 .community-section {
   margin-bottom: 3rem;
 }
 .community-heading {
-  padding-block: 1rem;
-  border-block-start: 1px solid var(--line);
+  padding-block: 1.4rem 0;
+}
+.community-heading h1 {
+  font-size: clamp(1.25rem, 4vw, 1.8rem);
 }
 .community-layout {
   display: grid;
@@ -801,10 +816,14 @@ nav [aria-current="page"] {
 .share-form-card {
   padding: 1.56rem;
 }
-.share-form-card h3 {
-  font-size: 1.19rem;
+.share-form-card:has(details:not([open])) {
+  padding-block: 0.5rem;
 }
-.share-form-description,
+.share-form-card summary {
+  cursor: pointer;
+  padding-block: 0.6rem;
+  font-weight: 700;
+}
 .signed-in-note {
   font-size: 0.9rem;
   margin-top: 0.55rem;
@@ -1059,6 +1078,10 @@ body:has(dialog[open]) {
   }
 }
 @media (max-width: 790px) {
+  [data-writing="true"] .cover,
+  [data-writing="true"] .observations {
+    display: none;
+  }
   .notebook-layout,
   .community-layout {
     grid-template-columns: minmax(0, 1fr);

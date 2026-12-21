@@ -7,6 +7,7 @@ import { Icon } from "./icons";
 
 type Props = {
   journal: Journal;
+  hasEntries: boolean;
   canImport: boolean;
   hasDraft: boolean;
   restore: (plan: BackupPlan) => ReturnType<typeof applyBackup>["outcome"];
@@ -20,7 +21,7 @@ const results = {
   unavailable: "追加できませんでした。今の記録はそのままです。ブラウザの空き容量と保存設定をご確認ください。",
 };
 
-export function JournalBackup({ journal, canImport, hasDraft, restore }: Props) {
+export function JournalBackup({ journal, hasEntries, canImport, hasDraft, restore }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const status = useRef<HTMLDivElement>(null);
   const [transfer, setTransfer] = useState<"save" | ArrayBuffer | null>(null);
@@ -28,7 +29,6 @@ export function JournalBackup({ journal, canImport, hasDraft, restore }: Props) 
   const [plan, setPlan] = useState<BackupPlan | null>(null);
   const [message, setMessage] = useState("");
   const pending = plan && canImport && !hasDraft && plan.original === journal ? plan : null;
-  const hasEntries = Object.values(journal).some((rows) => Array.isArray(rows) && rows.length > 0);
 
   function review(raw: string) {
     const next = previewBackup(journal, raw);
@@ -43,7 +43,7 @@ export function JournalBackup({ journal, canImport, hasDraft, restore }: Props) 
     setPlan(null);
     setMessage("");
     if (file.size > maxFileBytes) {
-      setMessage("ファイルが大きすぎます。20 MB以下のバックアップを選んでください。");
+      finish("ファイルが大きすぎます。20 MB以下のバックアップを選んでください。");
       return;
     }
     setReading(true);
@@ -53,7 +53,7 @@ export function JournalBackup({ journal, canImport, hasDraft, restore }: Props) 
       if (raw === null) setTransfer(bytes);
       else review(raw);
     } catch (error) {
-      setMessage(
+      finish(
         error instanceof Error && error.name === "Error"
           ? error.message
           : "読み込めませんでした。ZooNoteで保存したバックアップを選んでください。",
@@ -73,7 +73,7 @@ export function JournalBackup({ journal, canImport, hasDraft, restore }: Props) 
   function focusStatus() {
     requestAnimationFrame(() => {
       status.current?.focus({ preventScroll: true });
-      status.current?.scrollIntoView({ block: "nearest" });
+      status.current?.scrollIntoView({ block: "center" });
     });
   }
 
@@ -82,23 +82,29 @@ export function JournalBackup({ journal, canImport, hasDraft, restore }: Props) 
       <h2 id="backup-title" tabIndex={-1}>
         記録を引き継ぐ
       </h2>
-      <p>この端末でバックアップを保存し、新しい端末で読み込むと、追加する記録を確認できます。</p>
+      <p>
+        {hasEntries
+          ? "別の端末で使うときは、ここで保存したファイルを移してください。"
+          : "前の端末で保存したファイルを選ぶと、追加する記録を確認できます。"}
+      </p>
       {transfer ? (
         <BackupPassword file={transfer} journal={journal} finish={finish} review={review} />
       ) : (
         <div className="inline-actions">
-          <button
-            className="secondary"
-            disabled={!hasEntries || reading}
-            onClick={() => {
-              setPlan(null);
-              setMessage("");
-              setTransfer("save");
-            }}
-          >
-            <Icon name="download" />
-            バックアップを保存
-          </button>
+          {hasEntries && (
+            <button
+              className="secondary"
+              disabled={reading}
+              onClick={() => {
+                setPlan(null);
+                setMessage("");
+                setTransfer("save");
+              }}
+            >
+              <Icon name="download" />
+              バックアップを保存
+            </button>
+          )}
           <input
             ref={input}
             id="backup-file"
