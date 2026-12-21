@@ -175,6 +175,8 @@ test("an animal the visitor adds can be found by kana or name, even after return
   assert.equal(matchingAnimal(book.species[0], "こあら"), true);
   assert.equal(matchingAnimal(original[0], "  ペンギン "), true);
   assert.equal(matchingAnimal(original[0], "penguin"), true);
+  assert.equal(matchingAnimal(original[0], "水辺　ﾍﾟﾝｷﾞﾝ"), true);
+  assert.equal(matchingAnimal(original[0], "penguin 森"), false);
   assert.equal(addAnimal(book, original, "こあら", "森"), book);
   assert.equal(addAnimal(book, original, "", "森"), book);
   assert.equal(addAnimal(book, original, "ふんぼるとぺんぎん", "森"), book);

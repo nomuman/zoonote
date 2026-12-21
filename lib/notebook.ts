@@ -298,7 +298,10 @@ export function animalSearchText(animal: Animal) {
 }
 
 export function matchingAnimal(animal: Animal, query: string) {
-  return animalSearchText(animal).includes(normalized(query));
+  const text = animalSearchText(animal);
+  return normalized(query)
+    .split(/\s+/)
+    .every((term) => text.includes(term));
 }
 
 function availableName(journal: Journal, standard: Animal[], name: string, except?: number) {

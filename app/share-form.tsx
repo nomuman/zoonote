@@ -25,6 +25,7 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [problem, setProblem] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const reviewButton = useRef<HTMLButtonElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const canReview = !sending && !loading && (!photo || photo.status === "ready");
   const preview = photo?.status === "ready" ? photo.url : null;
@@ -126,6 +127,7 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
     if (!sending) {
       setConfirming(false);
       setProblem("");
+      requestAnimationFrame(() => reviewButton.current?.focus());
     }
   }
   return (
@@ -157,7 +159,7 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
           onChange={(event) => setShareBody(event.target.value)}
           maxLength={1200}
           rows={4}
-          placeholder="心に残ったことを書いてみよう"
+          placeholder="例　ペンギンが翼で水をかいて向きを変えた。"
         />
         <div className="share-form-row">
           <div>
@@ -175,21 +177,22 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
             <label htmlFor="share-visibility">公開範囲</label>
             <select
               id="share-visibility"
+              aria-describedby="visibility-help"
               value={shareVisibility}
               onChange={(event) => setShareVisibility(event.target.value)}
             >
               <option value="unlisted">リンクを知っている人</option>
-              <option value="public">全世界に公開</option>
+              <option value="public">全体に公開</option>
             </select>
           </div>
         </div>
-        <p className="share-privacy-warning">
+        <p className="share-privacy-warning" id="visibility-help" aria-live="polite">
           {shareVisibility === "public"
             ? "誰でも一覧から読めます。"
             : "リンクを知る人は、転送を受けた人も含めて読めます。"}
-          動物園名・来園日・タイトル・本文・写真が共有されます。写り込みや個人情報を確認してください。
+          動物園名と来園日も共有されます。
         </p>
-        <label htmlFor="share-image">写真（3MBまで）</label>
+        <label htmlFor="share-image">写真（任意・3MBまで）</label>
         <input
           id="share-image"
           type="file"
@@ -229,7 +232,7 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
           {problem}
         </p>
       )}
-      <button className="share-submit-button" type="submit" disabled={!canReview}>
+      <button ref={reviewButton} className="share-submit-button" type="submit" disabled={!canReview}>
         共有内容を確認
       </button>
       {confirming && (
@@ -264,7 +267,11 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
               unoptimized
             />
           )}
-          <p>名前や連絡先、顔の写り込みを確認してください。</p>
+          <p>
+            {preview
+              ? "氏名や連絡先、写真に写った顔を確認してください。"
+              : "氏名や連絡先を書いていないか確認してください。"}
+          </p>
           {problem && (
             <p className="warning" role="alert">
               {problem}
