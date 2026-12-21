@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { journalText, normalized, visitHistory, type Animal, type Journal } from "../lib/notebook";
+import { animalSearchText, journalText, normalized, visitHistory, type Animal, type Journal } from "../lib/notebook";
 import { Icon, Portrait } from "./icons";
 
 export function exportBook(journal: Journal, animals: Animal[]) {
@@ -45,9 +45,9 @@ export function History({
   const visits = useMemo(() => {
     const terms = normalized(query).split(/\s+/).filter(Boolean);
     if (!terms.length) return days.map((day) => ({ ...day, excerpt: day.notes[0] }));
-    const names = new Map(animals.map((animal) => [animal.id, [animal.name, animal.reading, animal.area].join(" ")]));
+    const names = new Map(animals.map((animal) => [animal.id, animalSearchText(animal)]));
     return days.flatMap((day) => {
-      const seen = normalized([day.date, ...day.sightings.map(({ id }) => names.get(id))].join(" "));
+      const seen = [day.date, ...day.sightings.map(({ id }) => names.get(id))].join(" ");
       const remaining = terms.filter((term) => !seen.includes(term));
       if (!remaining.length) return [{ ...day, excerpt: day.notes[0] }];
       const notes = day.notes.map((note) => normalized(note.area + " " + note.text));
