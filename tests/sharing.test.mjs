@@ -37,3 +37,15 @@ test("PNG metadata added by an encoder is removed without changing pixel chunks"
   assert.equal(isShareablePhoto(result, "image/png"), true);
   assert.equal(cleanCanvasPhoto(bytes.subarray(0, -1), "image/png"), null);
 });
+
+test("canvas PNGs with Cairo's background hint keep their pixels and lose the hint", () => {
+  const cairo = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAYAAAD/Rn+7AAAABmJLR0QA/wD/AP+gvaeTAAAAGklEQVRIie3BMQEAAADCoPVPbQwfoAAAAH4GDJQAAV9GvKIAAAAASUVORK5CYII=",
+    "base64",
+  );
+  assert.equal(isShareablePhoto(cairo, "image/png"), false);
+  const result = cleanCanvasPhoto(cairo, "image/png");
+  assert.ok(result);
+  assert.equal(isShareablePhoto(result, "image/png"), true);
+  assert.deepEqual(Buffer.from(result), Buffer.concat([cairo.subarray(0, 33), cairo.subarray(51)]));
+});

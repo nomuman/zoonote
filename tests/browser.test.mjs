@@ -223,11 +223,16 @@ for (const mimeType of ["image/jpeg", "image/png", "image/webp"]) {
     await page.getByRole("alert").filter({ hasText: "写真を開けません" }).waitFor();
     assert.equal(await page.locator(".share-submit-button").isDisabled(), true);
 
+    assert.equal(await page.inputValue("#share-image"), "");
     await upload(await samplePhoto(page, mimeType));
-    await page.waitForFunction(
-      (width) => document.querySelector(".photo-review img")?.naturalWidth === width,
-      mimeType === "image/jpeg" ? 20 : 40,
-    );
+    const review = page.locator(".photo-review");
+    await review.locator("img, [role=alert]").waitFor();
+    assert.equal(await review.getByRole("alert").count(), 0, await review.innerText());
+    const width = await review.locator("img").evaluate(async (image) => {
+      await image.decode();
+      return image.naturalWidth;
+    });
+    assert.equal(width, mimeType === "image/jpeg" ? 20 : 40);
 
     await page.selectOption("#share-visibility", "public");
     await click("共有内容を確認");
