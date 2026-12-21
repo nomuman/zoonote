@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { imageTypes, maxImageBytes, preparePhoto } from "../lib/photo";
 import type { CommunityPost } from "./community";
 
@@ -15,6 +15,56 @@ type Props = {
   setSending: (busy: boolean) => void;
   posted: (post: CommunityPost) => void;
 };
+
+function PhotoReview({ url }: { url: string }) {
+  const [zoomed, setZoomed] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const area = frame.current;
+    if (!zoomed || !area) return;
+    area.scrollLeft = (area.scrollWidth - area.clientWidth) / 2;
+    area.scrollTop = (area.scrollHeight - area.clientHeight) / 2;
+    area.focus();
+  }, [zoomed]);
+
+  function pan(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const offset = {
+      ArrowLeft: [-72, 0],
+      ArrowRight: [72, 0],
+      ArrowUp: [0, -72],
+      ArrowDown: [0, 72],
+    }[event.key];
+    if (!offset) return;
+    event.preventDefault();
+    event.currentTarget.scrollBy(offset[0], offset[1]);
+  }
+
+  return (
+    <>
+      <button className="plain" type="button" onClick={() => setZoomed(!zoomed)}>
+        {zoomed ? "写真全体を表示" : "写真を拡大"}
+      </button>
+      {zoomed && (
+        <p className="muted" id="pan-help">
+          スワイプか矢印キーで動かせます。
+        </p>
+      )}
+      <div
+        ref={frame}
+        className={zoomed ? "photo-zoom" : undefined}
+        aria-describedby={zoomed ? "pan-help" : undefined}
+        onKeyDown={zoomed ? pan : undefined}
+        role={zoomed ? "region" : undefined}
+        aria-label={zoomed ? "写真の拡大表示" : undefined}
+        tabIndex={zoomed ? 0 : undefined}
+      >
+        <Image width={420} height={300} src={url} className="preview" alt="共有する写真" unoptimized />
+      </div>
+    </>
+  );
+}
 
 export function ShareForm({ date, loading, sending, setSending, posted }: Props) {
   const [shareZoo, setShareZoo] = useState("");
@@ -66,7 +116,9 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
     try {
       const prepared = await preparePhoto(file);
       if (photoInput.current?.files?.[0] === file) {
-        setPhoto({ status: "ready", file: prepared, url: URL.createObjectURL(prepared) });
+        const url = URL.createObjectURL(prepared);
+        input.value = "";
+        setPhoto({ status: "ready", file: prepared, url });
       }
     } catch (error) {
       if (photoInput.current?.files?.[0] !== file) return;
@@ -192,8 +244,26 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
             : "リンクを知る人は、転送を受けた人も含めて読めます。"}
           動物園名と来園日も共有されます。
         </p>
-        <label htmlFor="share-image">写真（任意・3MBまで）</label>
+        <p className="muted photo-hint" id="photo-hint">
+          写真は任意です。3 MB以下のJPEG・PNG・WebPを選べます。
+        </p>
+        <div className="inline-actions">
+          <button
+            type="button"
+            className="secondary"
+            aria-describedby="photo-hint"
+            onClick={() => photoInput.current?.click()}
+          >
+            {photo ? "写真を変更" : "写真を選ぶ"}
+          </button>
+          {photo && (
+            <button className="plain" type="button" onClick={clearPhoto}>
+              写真を外す
+            </button>
+          )}
+        </div>
         <input
+          hidden
           id="share-image"
           type="file"
           ref={photoInput}
@@ -218,12 +288,11 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
                   alt="添付する写真のプレビュー"
                   unoptimized
                 />
-                <p className="muted">撮影情報と元のファイル名を除いた写真です。</p>
+                <p role="status" className="muted">
+                  撮影情報と元のファイル名を除いた写真です。
+                </p>
               </>
             )}
-            <button className="plain" type="button" onClick={clearPhoto}>
-              写真を外す
-            </button>
           </div>
         )}
       </fieldset>
@@ -257,19 +326,10 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
           </p>
           <h4>{shareTitle.trim()}</h4>
           <p className="review-text">{shareBody.trim()}</p>
-          {preview && (
-            <Image
-              width={420}
-              height={300}
-              src={preview}
-              className="preview"
-              alt="共有する写真"
-              unoptimized
-            />
-          )}
+          {preview && <PhotoReview url={preview} />}
           <p>
             {preview
-              ? "氏名や連絡先、写真に写った顔を確認してください。"
+              ? "本文の氏名や連絡先、写真に写った顔や名札を確認してください。"
               : "氏名や連絡先を書いていないか確認してください。"}
           </p>
           {problem && (

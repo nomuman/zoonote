@@ -251,10 +251,36 @@ for (const mimeType of ["image/jpeg", "image/png", "image/webp"]) {
       return image.naturalWidth;
     });
     assert.equal(width, mimeType === "image/jpeg" ? 20 : 40);
+    assert.equal(await page.inputValue("#share-image"), "");
+    const choose = page.getByRole("button", { name: "写真を変更" });
+    const [picker] = await Promise.all([page.waitForEvent("filechooser"), choose.click()]);
+    await picker.setFiles({ buffer: await samplePhoto(page, mimeType), name: "replacement." + mimeType.split("/")[1], mimeType });
+    await review.locator("img").waitFor();
+    assert.equal(await page.inputValue("#share-image"), "");
 
     await page.selectOption("#share-visibility", "public");
     await click("共有内容を確認");
-    await page.getByRole("dialog").filter({ hasText: "全体に公開しますか" }).waitFor();
+    const confirm = page.getByRole("dialog").filter({ hasText: "全体に公開しますか" });
+    await confirm.waitFor();
+    const photo = confirm.locator("img");
+    const original = await photo.getAttribute("src");
+    const before = await photo.boundingBox();
+    await click("写真を拡大");
+    const area = confirm.getByRole("region", { name: "写真の拡大表示" });
+    assert.ok((await photo.boundingBox()).width > before.width);
+    assert.equal(await photo.getAttribute("src"), original);
+    assert.ok(await area.evaluate((el) => el.scrollWidth > el.clientWidth));
+    assert.ok(await confirm.evaluate((el) => el.scrollWidth === el.clientWidth));
+    const center = await area.evaluate((el) => el.scrollLeft);
+    assert.ok(center > 0);
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction((start) => document.activeElement.scrollLeft > start, center);
+    await page.keyboard.press("ArrowLeft");
+    await page.waitForFunction((start) => document.activeElement.scrollLeft <= start, center);
+    await click("写真全体を表示");
+    assert.equal((await photo.boundingBox()).width, before.width);
+    assert.equal(requests.length, 0);
+    await click("写真を拡大");
     await click("入力に戻る");
     await page.waitForFunction(() => document.activeElement?.classList.contains("share-submit-button"));
     assert.equal(await page.inputValue("#share-title"), "午前の様子");
@@ -262,6 +288,7 @@ for (const mimeType of ["image/jpeg", "image/png", "image/webp"]) {
     await click("共有内容を確認");
     const dialog = page.getByRole("dialog");
     await dialog.filter({ hasText: "リンク限定で共有しますか" }).waitFor();
+    assert.equal(await dialog.getByRole("button", { name: "写真を拡大" }).count(), 1);
     const preview = await dialog.locator("img").evaluate(async (img) => {
       const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer());
       return Array.from(bytes);
