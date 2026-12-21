@@ -838,11 +838,8 @@ nav [aria-current="page"] {
 .share-form-card select {
   width: 100%;
 }
-.share-form-card input[type="file"] {
-  background: var(--paper);
-  font-size: 0.85rem;
-  padding: 0.72rem;
-  overflow: hidden;
+.photo-hint {
+  margin: 1rem 0 0.5rem;
 }
 .share-privacy-warning {
   padding: 1rem;
@@ -964,6 +961,17 @@ dialog h3 {
 dialog p,
 dialog .preview {
   margin-top: 0.7rem;
+}
+.photo-zoom {
+  max-height: 48dvh;
+  overflow: auto;
+  margin-top: 0.7rem;
+}
+.photo-zoom .preview {
+  width: 200%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
 }
 dialog h4 {
   margin-top: 1rem;
