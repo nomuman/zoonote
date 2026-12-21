@@ -6,8 +6,8 @@ export function exportBook(journal: Journal, animals: Animal[]) {
   downloadFile("zoonote.txt", journalText(journal, animals), "text/plain");
 }
 
-export function downloadFile(filename: string, text: string, type: string) {
-  const data = new Blob([text], { type: type + ";charset=utf-8" });
+export function downloadFile(filename: string, contents: string | ArrayBuffer, type: string) {
+  const data = new Blob([contents], { type: typeof contents === "string" ? type + ";charset=utf-8" : type });
   const url = URL.createObjectURL(data);
   const anchor = document.createElement("a");
   anchor.href = url;

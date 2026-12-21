@@ -1,3 +1,4 @@
+import { protectBackup, readBackupFile, maxFileBytes } from "../lib/protected-backup.ts";
 import { applyBackup, backupText, previewBackup } from "../lib/backup.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -415,4 +416,36 @@ test("running out of space keeps the original session and storage intact", () =>
   const stopped = { ...session, status: "unavailable" };
   assert.equal(applyBackup(db, stopped, plan).outcome, "unavailable");
   assert.deepEqual(openJournal(db), session);
+});
+
+test("a protected backup reopens on another device without exposing the journal in the file", async () => {
+  const source = {
+    ...emptyJournal(),
+    notes: [{ id: 1, area: "水辺", time: "13:45", date: "2026-06-27", text: "水の中から顔を出した" }],
+  };
+  const passphrase = "たんぽぽの綿毛を見つけた朝";
+  const raw = backupText(source);
+  const file = await protectBackup(raw, passphrase);
+  assert.equal(Buffer.from(file).includes(Buffer.from(source.notes[0].text)), false);
+  assert.notDeepEqual(file, await protectBackup(raw, passphrase));
+  assert.equal(await readBackupFile(file), null);
+  assert.deepEqual(previewBackup(emptyJournal(), await readBackupFile(file, passphrase)).journal, source);
+});
+
+test("invalid or incomplete transfers never produce an import preview", async () => {
+  const passphrase = "とても長い冬眠から目覚めた";
+  const raw = backupText(emptyJournal());
+  await assert.rejects(protectBackup(raw, "   短すぎる   "), /12文字/);
+  const file = await protectBackup(raw, passphrase);
+  await assert.rejects(readBackupFile(file, "別の保護ファイル用の文字列"), /パスワード/);
+  await assert.rejects(readBackupFile(file.slice(0, -1), passphrase), /開けません/);
+  await assert.rejects(readBackupFile(file.slice(0, 11)), /壊れて/);
+  const unknown = file.slice(0);
+  new Uint8Array(unknown)[8] = 99;
+  await assert.rejects(readBackupFile(unknown), /バージョン/);
+  await assert.rejects(readBackupFile(new ArrayBuffer(maxFileBytes + 1)), /20 MB/);
+  assert.equal(await readBackupFile(new TextEncoder().encode(raw).buffer), raw);
+  const combined = passphrase + "が";
+  const protectedFile = await protectBackup(raw, combined.normalize("NFD"));
+  assert.equal(await readBackupFile(protectedFile, combined), raw);
 });

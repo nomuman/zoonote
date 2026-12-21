@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
-import { backupText, maxBackupBytes, previewBackup, type BackupPlan, type applyBackup } from "../lib/backup";
+import { previewBackup, type BackupPlan, type applyBackup } from "../lib/backup";
 import type { Journal } from "../lib/notebook";
+import { maxFileBytes, readBackupFile } from "../lib/protected-backup";
+import { BackupPassword } from "./backup-password";
 import { Icon } from "./icons";
-import { downloadFile } from "./visit-history";
 
 type Props = {
   journal: Journal;
@@ -22,30 +23,40 @@ const results = {
 export function JournalBackup({ journal, canImport, hasDraft, restore }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const status = useRef<HTMLDivElement>(null);
+  const [transfer, setTransfer] = useState<"save" | ArrayBuffer | null>(null);
   const [reading, setReading] = useState(false);
   const [plan, setPlan] = useState<BackupPlan | null>(null);
   const [message, setMessage] = useState("");
   const pending = plan && canImport && !hasDraft && plan.original === journal ? plan : null;
   const hasEntries = Object.values(journal).some((rows) => Array.isArray(rows) && rows.length > 0);
 
+  function review(raw: string) {
+    const next = previewBackup(journal, raw);
+    setTransfer(null);
+    if (next.count) {
+      setPlan(next);
+      focusStatus();
+    } else finish(results.empty);
+  }
+
   async function selectFile(file: File) {
     setPlan(null);
     setMessage("");
-    if (file.size > maxBackupBytes) {
+    if (file.size > maxFileBytes) {
       setMessage("ファイルが大きすぎます。20 MB以下のバックアップを選んでください。");
       return;
     }
     setReading(true);
     try {
-      const raw = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
-      const next = previewBackup(journal, raw);
-      if (next.count) setPlan(next);
-      else setMessage(results.empty);
+      const bytes = await file.arrayBuffer();
+      const raw = await readBackupFile(bytes);
+      if (raw === null) setTransfer(bytes);
+      else review(raw);
     } catch (error) {
       setMessage(
         error instanceof Error && error.name === "Error"
           ? error.message
-          : "読み込めませんでした。ZooNoteで保存したJSONファイルを選んでください。",
+          : "読み込めませんでした。ZooNoteで保存したバックアップを選んでください。",
       );
     } finally {
       setReading(false);
@@ -54,7 +65,12 @@ export function JournalBackup({ journal, canImport, hasDraft, restore }: Props) 
 
   function finish(notice: string) {
     setPlan(null);
+    setTransfer(null);
     setMessage(notice);
+    focusStatus();
+  }
+
+  function focusStatus() {
     requestAnimationFrame(() => {
       status.current?.focus({ preventScroll: true });
       status.current?.scrollIntoView({ block: "nearest" });
@@ -66,42 +82,47 @@ export function JournalBackup({ journal, canImport, hasDraft, restore }: Props) 
       <h2 id="backup-title" tabIndex={-1}>
         記録を引き継ぐ
       </h2>
-      <p>
-        今の端末で保存したJSONファイルを、新しい端末で読み込んでください。
-        ファイルは誰でも読めるので、保管先にご注意ください。
-      </p>
-      <div className="inline-actions">
-        <button
-          className="secondary"
-          disabled={!hasEntries || reading}
-          onClick={() => downloadFile("zoonote-backup.json", backupText(journal), "application/json")}
-        >
-          <Icon name="download" />
-          バックアップを保存
-        </button>
-        <input
-          ref={input}
-          id="backup-file"
-          type="file"
-          hidden
-          aria-label="バックアップ用のJSONファイル"
-          accept=".json,application/json"
-          disabled={!canImport || hasDraft || reading}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) void selectFile(file);
-          }}
-        />
-        <button
-          className="secondary"
-          onClick={() => input.current?.click()}
-          disabled={!canImport || hasDraft || reading}
-        >
-          <Icon name="upload" />
-          バックアップを読み込む
-        </button>
-      </div>
+      <p>この端末でバックアップを保存し、新しい端末で読み込むと、追加する記録を確認できます。</p>
+      {transfer ? (
+        <BackupPassword file={transfer} journal={journal} finish={finish} review={review} />
+      ) : (
+        <div className="inline-actions">
+          <button
+            className="secondary"
+            disabled={!hasEntries || reading}
+            onClick={() => {
+              setPlan(null);
+              setMessage("");
+              setTransfer("save");
+            }}
+          >
+            <Icon name="download" />
+            バックアップを保存
+          </button>
+          <input
+            ref={input}
+            id="backup-file"
+            type="file"
+            hidden
+            aria-label="バックアップファイル"
+            accept=".zoonote,.json,application/json"
+            disabled={!canImport || hasDraft || reading}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void selectFile(file);
+            }}
+          />
+          <button
+            className="secondary"
+            onClick={() => input.current?.click()}
+            disabled={!canImport || hasDraft || reading}
+          >
+            <Icon name="upload" />
+            バックアップを読み込む
+          </button>
+        </div>
+      )}
       <p className="muted">書きかけのメモ、写真、共有した投稿、ログイン情報は含みません。</p>
       {hasDraft && <p className="warning">「観察する」で入力中のメモを保存してから読み込んでください。</p>}
       <div role="status" tabIndex={-1} ref={status}>

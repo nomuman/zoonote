@@ -260,9 +260,11 @@ test("a backup transfers visits between browsers only after confirmation and onl
   await source.page.fill("#memo-text", "木の上で眠る");
   await source.click("メモを残す");
   await source.click("履歴");
+  await source.click("バックアップを保存");
+  await source.page.getByText("旧版のJSON形式を使う").click();
   const [file] = await Promise.all([
     source.page.waitForEvent("download"),
-    source.click("バックアップを保存"),
+    source.click("パスワードなしで保存"),
   ]);
   assert.equal(file.suggestedFilename(), "zoonote-backup.json");
   const buffer = await readBody(await file.createReadStream());
@@ -339,4 +341,78 @@ test("a long backup keeps the result in view and older visits reachable", async 
   assert.equal(await rows.count(), 44);
   await rows.last().click();
   await page.getByText("来園記録 1", { exact: true }).waitFor();
+});
+
+test("protected notes stay private during transfer and are only added after review", async (t) => {
+  const source = await notebook(t);
+  await source.open();
+  const passphrase = "窓のそばで雨を待つカワウソ";
+  const observation = "石を運んで巣に戻った";
+  await source.page.fill("#memo-text", observation);
+  await source.click("メモを残す");
+  await source.click("履歴");
+  const downloads = [];
+  source.page.on("download", (file) => downloads.push(file.suggestedFilename()));
+  await source.click("バックアップを保存");
+  assert.equal(await source.page.getByLabel("保存用パスワード", { exact: true }).count(), 1);
+  await source.page.getByLabel("保存用パスワード", { exact: true }).fill(passphrase);
+  await source.page.getByLabel("確認のため再入力").fill(passphrase + "違い");
+  await source.click("保護して保存");
+  await source.page.getByText("パスワードが一致しません。").waitFor();
+  assert.deepEqual(downloads, []);
+  await source.page.getByLabel("確認のため再入力").fill(passphrase);
+  const [file] = await Promise.all([source.page.waitForEvent("download"), source.click("保護して保存")]);
+  assert.deepEqual(downloads, ["zoonote-backup.zoonote"]);
+  const buffer = await readBody(await file.createReadStream());
+  assert.equal(buffer.includes(Buffer.from(observation)), false);
+  assert.equal(await source.page.locator('input[type="password"]').count(), 0);
+  const { page, open, click } = await notebook(t);
+  await open();
+  await click("履歴");
+  const load = () =>
+    page.setInputFiles("#backup-file", {
+      name: "notes.zoonote",
+      mimeType: "application/octet-stream",
+      buffer,
+    });
+  const saved = () => page.evaluate(() => localStorage.getItem("zoonote-journal-v2"));
+  const before = await saved();
+  await load();
+  const password = page.getByLabel("保存時のパスワード");
+  await password.fill(passphrase + "違い");
+  await click("開いて確認");
+  await page.getByText("ファイルを開けません。パスワードとファイルをご確認ください。").waitFor();
+  assert.equal(await saved(), before);
+  assert.equal(await page.getByRole("button", { name: "記録を追加する" }).count(), 0);
+  await click("キャンセル");
+  assert.equal(await password.count(), 0);
+  await load();
+  await password.fill(passphrase);
+  await password.press("Enter");
+  await page.getByText("追加する記録", { exact: true }).waitFor();
+  assert.equal(await saved(), before);
+  await click("記録を追加する");
+  await page.getByText("記録を追加しました。").waitFor();
+  assert.equal(JSON.parse(await saved()).notes[0].text, observation);
+  for (const tab of [page, source.page]) {
+    const text = await tab.evaluate(() => JSON.stringify([localStorage, sessionStorage, location.href]));
+    assert.equal(text.includes(passphrase), false);
+  }
+});
+
+test("a browser without password protection never falls back to an unprotected download", async (t) => {
+  const { page, open, click } = await notebook(t);
+  await page.addInitScript(() => Object.defineProperty(crypto, "subtle", { value: undefined }));
+  await open();
+  await click("レッサーパンダを見た");
+  await click("履歴");
+  const downloads = [];
+  page.on("download", (file) => downloads.push(file.suggestedFilename()));
+  await click("バックアップを保存");
+  assert.equal(await page.locator('input[type="password"]').count(), 0);
+  await page
+    .getByText("このブラウザではパスワード保護を使えません。HTTPSで開くか、別のブラウザをお試しください。")
+    .waitFor();
+  await click("キャンセル");
+  assert.deepEqual(downloads, []);
 });
