@@ -1,7 +1,7 @@
 const pngChunks = new Set(["IHDR", "PLTE", "IDAT", "tRNS", "IEND", "pHYs", "gAMA", "cHRM", "sRGB", "iCCP"]);
 const webpChunks = new Set(["VP8 ", "VP8L", "VP8X", "ALPH", "ICCP"]);
 
-const removedPngChunks = new Set(["eXIf", "tEXt", "zTXt", "iTXt", "tIME", "bKGD"]);
+const pngAncillary = /^[a-z][A-Za-z][A-Z][A-Za-z]$/;
 type Skip = (start: number, end: number) => void;
 
 export function isShareablePhoto(bytes: Uint8Array, type: string) {
@@ -41,8 +41,10 @@ function inspectPhoto(bytes: Uint8Array, type: string, skip?: Skip) {
       const name = nameAt(i + 4);
       const end = i + length + 12;
       if (end > size) return false;
-      if (skip && removedPngChunks.has(name)) skip(i, end);
-      else if (!pngChunks.has(name)) return false;
+      if (!pngChunks.has(name)) {
+        if (!skip || !pngAncillary.test(name)) return false;
+        skip(i, end);
+      }
       i = end;
       if (name === "IDAT" && length > 0) hasPixels = true;
       if (name === "IEND") return hasPixels && length === 0 && i === size;

@@ -38,14 +38,23 @@ test("PNG metadata added by an encoder is removed without changing pixel chunks"
   assert.equal(cleanCanvasPhoto(bytes.subarray(0, -1), "image/png"), null);
 });
 
-test("canvas PNGs with Cairo's background hint keep their pixels and lose the hint", () => {
+test("PNG previews discard optional encoder data, never unrecognized critical chunks", () => {
   const cairo = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAYAAAD/Rn+7AAAABmJLR0QA/wD/AP+gvaeTAAAAGklEQVRIie3BMQEAAADCoPVPbQwfoAAAAH4GDJQAAV9GvKIAAAAASUVORK5CYII=",
     "base64",
   );
-  assert.equal(isShareablePhoto(cairo, "image/png"), false);
-  const result = cleanCanvasPhoto(cairo, "image/png");
-  assert.ok(result);
-  assert.equal(isShareablePhoto(result, "image/png"), true);
-  assert.deepEqual(Buffer.from(result), Buffer.concat([cairo.subarray(0, 33), cairo.subarray(51)]));
+  const header = cairo.subarray(0, 33);
+  const pixels = cairo.subarray(51);
+  const significantBits = Buffer.from("0000000473424954080808087c086488", "hex");
+  const critical = Buffer.from("000000045342495408080808857e06de", "hex");
+  for (const bytes of [cairo, Buffer.concat([header, significantBits, pixels])]) {
+    assert.equal(isShareablePhoto(bytes, "image/png"), false);
+    const result = cleanCanvasPhoto(bytes, "image/png");
+    assert.ok(result);
+    assert.equal(isShareablePhoto(result, "image/png"), true);
+    assert.deepEqual(Buffer.from(result), Buffer.concat([header, pixels]));
+  }
+  const unsupported = Buffer.concat([header, critical, pixels]);
+  assert.equal(cleanCanvasPhoto(unsupported, "image/png"), null);
+  assert.equal(isShareablePhoto(unsupported, "image/png"), false);
 });
