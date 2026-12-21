@@ -84,6 +84,43 @@ test("the date of a draft stays fixed at midnight and both visits survive a relo
   await page.getByRole("button", { name: "レッサーパンダを見た", pressed: true }).waitFor();
 });
 
+test("visit search finds older notes and animal names without sending the query anywhere", async (t) => {
+  const { page, click, open, date } = await notebook(t);
+  await open();
+  await date.fill("2025-01-12");
+  await click("レッサーパンダを見た");
+  for (const note of ["丸太で眠る", "食事の時間"]) {
+    await page.fill("#memo-text", note);
+    await click("メモを残す");
+  }
+  await date.fill("2025-01-18");
+  await click("アミメキリンを見た");
+  await click("履歴");
+  const field = page.getByRole("searchbox", { name: "来園の履歴を検索" });
+  await field.fill("れっさー　丸太");
+  const rows = page.locator(".history-row");
+  assert.equal(await rows.count(), 1);
+  assert.match(await rows.innerText(), /丸太で眠る/);
+  assert.equal(new URL(page.url()).search, "");
+  await field.fill("食事　丸太");
+  assert.equal(await rows.count(), 1);
+  await field.fill("ライオン");
+  await page.getByText("一致する記録がありません。").waitFor();
+  await click("検索を解除");
+  assert.equal(await rows.count(), 2);
+  assert.equal(await field.evaluate((node) => document.activeElement === node), true);
+  await field.fill("ｷﾘﾝ");
+  await rows.press("Enter");
+  assert.equal(await date.inputValue(), "2025-01-18");
+  await click("履歴");
+  assert.equal(await field.inputValue(), "ｷﾘﾝ");
+  assert.equal(await rows.count(), 1);
+  await page.reload();
+  await field.waitFor();
+  assert.equal(await field.inputValue(), "");
+  assert.equal(await rows.count(), 2);
+});
+
 test("retrying a failed session lookup restores the share form without losing a local note", async (t) => {
   const { page, click, open } = await notebook(t);
   let attempts = 0;

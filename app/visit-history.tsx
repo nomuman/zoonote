@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { journalText, visitHistory, type Animal, type Journal } from "../lib/notebook";
+import { useMemo, useRef, useState } from "react";
+import { journalText, normalized, visitHistory, type Animal, type Journal } from "../lib/notebook";
 import { Icon, Portrait } from "./icons";
 
 export function exportBook(journal: Journal, animals: Animal[]) {
@@ -30,13 +30,36 @@ export function History({
   journal,
   animals,
   openDay,
+  query,
+  setQuery,
 }: {
   journal: Journal;
   animals: Animal[];
   openDay: (date: string) => void;
+  query: string;
+  setQuery: (value: string) => void;
 }) {
-  const visits = visitHistory(journal);
+  const search = useRef<HTMLInputElement>(null);
   const [limit, setLimit] = useState(30);
+  const days = useMemo(() => visitHistory(journal), [journal]);
+  const visits = useMemo(() => {
+    const terms = normalized(query).split(/\s+/).filter(Boolean);
+    if (!terms.length) return days.map((day) => ({ ...day, excerpt: day.notes[0] }));
+    const names = new Map(animals.map((animal) => [animal.id, [animal.name, animal.reading, animal.area].join(" ")]));
+    return days.flatMap((day) => {
+      const seen = normalized([day.date, ...day.sightings.map(({ id }) => names.get(id))].join(" "));
+      const remaining = terms.filter((term) => !seen.includes(term));
+      if (!remaining.length) return [{ ...day, excerpt: day.notes[0] }];
+      const notes = day.notes.map((note) => normalized(note.area + " " + note.text));
+      if (!remaining.every((term) => notes.some((text) => text.includes(term)))) return [];
+      const first = notes.findIndex((text) => text.includes(remaining[0]));
+      return [{ ...day, excerpt: day.notes[first] }];
+    });
+  }, [animals, days, query]);
+  function filterDays(value: string) {
+    setQuery(value);
+    setLimit(30);
+  }
   function showMore() {
     const first = visits[limit].date;
     setLimit(limit + 30);
@@ -45,17 +68,50 @@ export function History({
   return (
     <section className="history-panel" aria-labelledby="history-title">
       <h2 id="history-title">これまでの記録</h2>
-      {!visits.length && (
+      {!days.length && (
         <p>動物に「見た」をつけたり、メモを残したりすると、ここから来園日ごとに読み返せます。</p>
       )}
-      {visits.slice(0, limit).map(({ date, sightings, notes }) => (
+      {days.length > 0 && (
+        <>
+          <label className="search">
+            <Icon name="search" size={18} />
+            <input
+              type="search"
+              ref={search}
+              aria-label="来園の履歴を検索"
+              placeholder="動物名・エリア・メモで検索"
+              autoComplete="off"
+              maxLength={100}
+              value={query}
+              onChange={(event) => filterDays(event.target.value)}
+            />
+          </label>
+          <div className="history-results">
+            <span role="status">
+              {visits.length ? `${days.length}日中 ${visits.length}日` : "一致する記録がありません。"}
+            </span>
+            {query && (
+              <button
+                className="plain"
+                onClick={() => {
+                  filterDays("");
+                  search.current?.focus();
+                }}
+              >
+                検索を解除
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {visits.slice(0, limit).map(({ date, sightings, notes, excerpt }) => (
         <button className="history-row" id={"visit-" + date} key={date} onClick={() => openDay(date)}>
           <span className="history-main">
             <strong>{visitLabel(date)}</strong>
             <span>
               見た動物 {sightings.length}種類　メモ {notes.length}件
             </span>
-            {notes[0] && <span className="excerpt">{notes[0].text}</span>}
+            {excerpt && <span className="excerpt">{excerpt.text}</span>}
           </span>
           <span className="portrait-group">
             {sightings.slice(0, 3).map((s) => (
@@ -71,7 +127,7 @@ export function History({
         </button>
       )}
       <p className="muted">
-        テキストは読み返すためのファイルです。別の端末に移すときは「記録を引き継ぐ」を使ってください。
+        テキストには全日分のメモと観察記録が入ります。別の端末で続きを書くには「記録を引き継ぐ」を使います。
       </p>
       <button className="secondary" onClick={() => exportBook(journal, animals)}>
         <Icon name="download" />
