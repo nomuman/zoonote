@@ -688,6 +688,19 @@ nav [aria-current="page"] {
   margin: 0.85rem 0;
   line-height: 1.86;
 }
+.history-results {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 3.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.history-results button {
+  flex-shrink: 0;
+}
 .history-row {
   width: 100%;
   gap: 1.2rem;

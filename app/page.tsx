@@ -22,6 +22,7 @@ function sectionFromHash(): Section {
 export default function Home() {
   const { journal, status, date, today, selectDate, save, restore, clear, message, setMessage } = useJournal();
   const [section, setSection] = useState<Section>("animals");
+  const [historyQuery, setHistoryQuery] = useState("");
   const [visitedCommunity, setVisitedCommunity] = useState(false);
   const [draft, setDraft] = useState<Note | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -237,7 +238,13 @@ export default function Home() {
                 </button>
               )}
             </div>
-            <History journal={journal} animals={animals} openDay={chooseDate} />
+            <History
+              journal={journal}
+              animals={animals}
+              openDay={chooseDate}
+              query={historyQuery}
+              setQuery={setHistoryQuery}
+            />
             {!confirmClear && (
               <JournalBackup
                 journal={journal}
@@ -264,6 +271,7 @@ export default function Home() {
                       className="delete-button"
                       onClick={() => {
                         if (clear()) {
+                          setHistoryQuery("");
                           setDraft(null);
                           setConfirmClear(false);
                           move("animals", true);

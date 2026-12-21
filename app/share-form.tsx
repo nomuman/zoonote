@@ -69,6 +69,7 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
       }
     } catch (error) {
       if (photoInput.current?.files?.[0] !== file) return;
+      input.value = "";
       setPhoto({
         status: "failed",
         message:

@@ -293,8 +293,12 @@ export function normalized(text: string) {
     .replace(/[ぁ-ゖ]/g, (letter) => String.fromCharCode(letter.charCodeAt(0) + 0x60));
 }
 
+export function animalSearchText(animal: Animal) {
+  return normalized([animal.name, animal.reading, animal.area].join(" "));
+}
+
 export function matchingAnimal(animal: Animal, query: string) {
-  return normalized([animal.name, animal.reading, animal.area].join(" ")).includes(normalized(query));
+  return animalSearchText(animal).includes(normalized(query));
 }
 
 function availableName(journal: Journal, standard: Animal[], name: string, except?: number) {
