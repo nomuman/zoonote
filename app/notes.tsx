@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { putNote, removeNote, type Animal, type Journal, type Note } from "../lib/notebook";
+import { focusAfterRender } from "./focus";
 import { Icon } from "./icons";
 import { visitLabel } from "./visit-history";
 
@@ -55,7 +56,7 @@ export function Notes({ date, today, journal, notes, animals, draft, change, sav
     setToDelete(null);
     setError("");
     change(note);
-    requestAnimationFrame(() => document.getElementById("memo-text")?.focus());
+    focusAfterRender(() => document.getElementById("memo-text"));
   }
   return (
     <aside className="notes-panel" id="notebook" aria-label="このブラウザの観察メモ">

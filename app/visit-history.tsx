@@ -7,6 +7,7 @@ import {
   type Animal,
   type Journal,
 } from "../lib/notebook";
+import { focusAfterRender } from "./focus";
 import { Icon, Portrait } from "./icons";
 
 export function exportBook(journal: Journal, animals: Animal[]) {
@@ -72,7 +73,7 @@ export function History({
   function showMore() {
     const first = visits[limit].date;
     setLimit(limit + 30);
-    requestAnimationFrame(() => document.getElementById("visit-" + first)?.focus());
+    focusAfterRender(() => document.getElementById("visit-" + first));
   }
   return (
     <section className="history-panel" aria-label="来園日ごとの記録">

@@ -9,6 +9,7 @@ import {
   type Journal,
   type Sighting,
 } from "../lib/notebook";
+import { focusAfterRender } from "./focus";
 import { Icon, Portrait } from "./icons";
 
 const filters = [
@@ -67,16 +68,13 @@ export function Observations({ journal, animals, sightings, date, today, disable
     if (filter === key) {
       const index = visible.findIndex((row) => row.id === id);
       const next = visible[index + 1] ?? visible[index - 1];
-      requestAnimationFrame(() => {
-        if (next) document.getElementById(key + "-" + next.id)?.focus();
-        else emptyReset.current?.focus();
-      });
+      focusAfterRender(() => (next ? document.getElementById(key + "-" + next.id) : emptyReset.current));
     }
   }
   function openEditor(animal: Animal) {
     setProblem("");
     setEditing(animal);
-    requestAnimationFrame(() => document.getElementById("species-name")?.focus());
+    focusAfterRender(() => document.getElementById("species-name"));
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -97,7 +95,7 @@ export function Observations({ journal, animals, sightings, date, today, disable
     setEditing(null);
     resetFilters();
     const target = id || next.species.at(-1)?.id;
-    requestAnimationFrame(() => document.getElementById("seen-" + target)?.focus());
+    focusAfterRender(() => document.getElementById("seen-" + target));
   }
   return (
     <section id="animals" aria-labelledby="animals-title" className="observations">
