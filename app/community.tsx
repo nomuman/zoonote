@@ -224,7 +224,7 @@ export function Community({ date }: { date: string }) {
               <details ref={composer}>
                 <summary>投稿を書く</summary>
                 <p className="signed-in-note">
-                  投稿者名は「{currentUser.displayName}」です。手元の観察メモは投稿に含まれません。
+                  「{currentUser.displayName}」で投稿します。自分用のメモは含みません。
                 </p>
                 <ShareForm
                   date={date}
@@ -237,7 +237,7 @@ export function Community({ date }: { date: string }) {
             ) : (
               loaded && (
                 <>
-                  <p className="signed-in-note">投稿といいねにはChatGPTへのサインインが必要です。</p>
+                  <p className="signed-in-note">投稿・いいねにはChatGPTでのサインインが必要です。</p>
                   {signInPath && (
                     <a className="share-signin-link" href={signInPath}>
                       サインインして共有する
@@ -249,7 +249,7 @@ export function Community({ date }: { date: string }) {
           </article>
 
           <div className="community-feed" aria-live="polite">
-            {communityLoading && <div className="community-state">共有ノートを読み込んでいます…</div>}
+            {communityLoading && <div className="community-state">読み込み中…</div>}
             {!communityLoading && communityError ? (
               <div className="community-state is-error">
                 {communityError}{" "}

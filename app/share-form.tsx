@@ -169,7 +169,7 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
       setShareVisibility("unlisted");
       posted(result.post);
     } catch {
-      setProblem("通信できませんでした。重複を防ぐため、再送する前に自分の投稿を確認してください。");
+      setProblem("通信に失敗しました。再送前に「自分の投稿」を確認してください。");
     } finally {
       setSending(false);
     }
@@ -192,7 +192,6 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
           value={shareZoo}
           onChange={(event) => setShareZoo(event.target.value)}
           maxLength={80}
-          placeholder="例：上野動物園"
         />
         <label htmlFor="share-title">タイトル</label>
         <input
@@ -201,7 +200,6 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
           value={shareTitle}
           onChange={(event) => setShareTitle(event.target.value)}
           maxLength={80}
-          placeholder="例：午後のペンギン"
         />
         <label htmlFor="share-body">観察メモ</label>
         <textarea
@@ -211,7 +209,6 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
           onChange={(event) => setShareBody(event.target.value)}
           maxLength={1200}
           rows={4}
-          placeholder="例　ペンギンが翼で水をかいて向きを変えた。"
         />
         <div className="share-form-row">
           <div>
@@ -239,13 +236,11 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
           </div>
         </div>
         <p className="share-privacy-warning" id="visibility-help" aria-live="polite">
-          {shareVisibility === "public"
-            ? "誰でも一覧から読めます。"
-            : "リンクを知る人は、転送を受けた人も含めて読めます。"}
+          {shareVisibility === "public" ? "誰でも一覧から読めます。" : "リンクの転送先でも読めます。"}
           動物園名と来園日も共有されます。
         </p>
         <p className="muted photo-hint" id="photo-hint">
-          写真は任意です。3 MB以下のJPEG・PNG・WebPを選べます。
+          写真は任意（JPEG・PNG・WebP、3 MBまで）
         </p>
         <div className="inline-actions">
           <button
@@ -289,7 +284,7 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
                   unoptimized
                 />
                 <p role="status" className="muted">
-                  撮影情報と元のファイル名を除いた写真です。
+                  撮影情報と元のファイル名は削除済みです。
                 </p>
               </>
             )}

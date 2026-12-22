@@ -254,7 +254,11 @@ for (const mimeType of ["image/jpeg", "image/png", "image/webp"]) {
     assert.equal(await page.inputValue("#share-image"), "");
     const choose = page.getByRole("button", { name: "写真を変更" });
     const [picker] = await Promise.all([page.waitForEvent("filechooser"), choose.click()]);
-    await picker.setFiles({ buffer: await samplePhoto(page, mimeType), name: "replacement." + mimeType.split("/")[1], mimeType });
+    await picker.setFiles({
+      buffer: await samplePhoto(page, mimeType),
+      name: "replacement." + mimeType.split("/")[1],
+      mimeType,
+    });
     await review.locator("img").waitFor();
     assert.equal(await page.inputValue("#share-image"), "");
 
@@ -513,6 +517,7 @@ test("an animal note keeps its prompt, search and return focus while remaining p
   const memo = page.getByRole("button", { name: "レッサーパンダのメモを書く" });
   const text = page.locator("#memo-text");
   assert.equal(await page.getByRole("group", { name: "動物を絞り込む" }).count(), 0);
+  assert.doesNotMatch(await page.locator("#animals").innerText(), /しっぽ/);
   await search.fill("森　れっさー");
   await memo.click();
   await page.waitForFunction(() => document.activeElement?.id === "memo-text");
@@ -547,8 +552,15 @@ test("animal filters count only search results and preserve a way back when a ma
   const filters = page.getByRole("group", { name: "動物を絞り込む" });
   await filters.getByRole("button", { name: /お気に入り\s*1/ }).click();
   assert.equal(await page.locator(".animal-row").count(), 1);
-  await click("レッサーパンダをお気に入り");
-  await click("すべての動物を見る");
+  await page.getByRole("button", { name: "レッサーパンダをお気に入り" }).press("Space");
+  const reset = page.getByRole("button", { name: "すべての動物を見る" });
+  await reset.and(page.locator(":focus")).waitFor();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.activeElement?.id === "animal-search");
   assert.equal(await search.inputValue(), "");
   assert.equal(await page.locator(".animal-row").count(), 6);
+  await click("レッサーパンダをお気に入り");
+  await filters.getByRole("button", { name: /お気に入り\s*2/ }).click();
+  await page.getByRole("button", { name: "レッサーパンダをお気に入り" }).press("Space");
+  await page.getByRole("button", { name: "アミメキリンをお気に入り" }).and(page.locator(":focus")).waitFor();
 });
