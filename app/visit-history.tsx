@@ -93,7 +93,7 @@ export function History({
               type="search"
               ref={search}
               aria-label="来園の履歴を検索"
-              placeholder="動物名・エリア・メモで検索"
+              placeholder="動物・場所・メモ"
               autoComplete="off"
               maxLength={100}
               value={query}
