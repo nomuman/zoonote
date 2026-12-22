@@ -72,16 +72,19 @@ export function Notes({ date, today, journal, notes, animals, draft, change, sav
           </p>
         )}
         <label htmlFor="memo-area">動物・エリア</label>
-        <select
-          id="memo-area"
-          disabled={disabled}
-          value={selected.area}
-          onChange={(e) => change({ ...selected, area: e.target.value })}
-        >
-          {areas.map((area) => (
-            <option key={area}>{area}</option>
-          ))}
-        </select>
+        <div className="area-picker">
+          <span aria-hidden="true">{selected.area}</span>
+          <select
+            id="memo-area"
+            disabled={disabled}
+            value={selected.area}
+            onChange={(e) => change({ ...selected, area: e.target.value })}
+          >
+            {areas.map((area) => (
+              <option key={area}>{area}</option>
+            ))}
+          </select>
+        </div>
         <label htmlFor="memo-text">{visitLabel(date)}の観察</label>
         {prompt && <p id="memo-prompt">{prompt}</p>}
         <textarea

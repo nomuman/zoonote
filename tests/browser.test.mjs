@@ -255,6 +255,7 @@ for (const mimeType of ["image/jpeg", "image/png", "image/webp"]) {
     await page.fill("#share-title", "午前の様子");
     await page.fill("#share-body", "日陰で眠っている。");
     assert.equal(await page.inputValue("#share-visibility"), "unlisted");
+    assert.equal(await page.locator("#share-visibility option:checked").textContent(), "リンク限定");
     const upload = (buffer) =>
       page.setInputFiles("#share-image", {
         buffer,
@@ -287,6 +288,7 @@ for (const mimeType of ["image/jpeg", "image/png", "image/webp"]) {
     assert.equal(await page.inputValue("#share-image"), "");
 
     await page.selectOption("#share-visibility", "public");
+    assert.equal(await page.locator("#share-visibility option:checked").textContent(), "全体公開");
     await click("共有内容を確認");
     const confirm = page.getByRole("dialog").filter({ hasText: "全体に公開しますか" });
     await confirm.waitFor();
@@ -620,7 +622,20 @@ test("an animal note keeps its prompt, search and return focus while remaining p
   await search.fill("森　れっさー");
   await memo.click();
   await page.waitForFunction(() => document.activeElement?.id === "memo-text");
-  assert.equal(await page.locator("#memo-area").inputValue(), "レッサーパンダ");
+  const area = page.locator("#memo-area");
+  assert.ok((await area.boundingBox()).height >= 44, "memo area selector");
+  assert.equal(await area.inputValue(), "レッサーパンダ");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  const longName = "ボルネオオランウータン";
+  await area.selectOption({ label: longName });
+  const field = page.locator(".area-picker > span");
+  assert.equal((await field.innerText()).trim(), longName);
+  const picker = await area.boundingBox();
+  assert.ok(picker.x >= 0 && picker.x + picker.width <= 321);
+  await area.selectOption({ label: "レッサーパンダ" });
+  await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+  await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await search.isVisible(), false);
   assert.match(await text.getAttribute("aria-describedby"), /memo-prompt/);
   assert.match(await page.locator("#memo-prompt").innerText(), /しっぽ/);
