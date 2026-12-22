@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { initialAnimals } from "../lib/animals";
 import { isVisitDate, visitFor, type Animal, type Note } from "../lib/notebook";
 import { Community } from "./community";
+import { focusAfterRender } from "./focus";
 import { Icon } from "./icons";
 import { JournalBackup } from "./journal-backup";
 import { Notes } from "./notes";
@@ -90,11 +91,7 @@ export default function Home() {
     selectDate(next === today ? null : next);
     if (section !== "animals") move("animals");
     if (noteId !== undefined) {
-      requestAnimationFrame(() => {
-        const entry = document.getElementById("entry-" + noteId);
-        entry?.scrollIntoView({ block: "start" });
-        entry?.focus({ preventScroll: true });
-      });
+      focusAfterRender(() => document.getElementById("entry-" + noteId), "start");
     }
   }
 
@@ -110,11 +107,10 @@ export default function Home() {
     if (!writing || section !== "animals") return;
     const id = noteOrigin.current;
     const selector = id === null ? "animal-search" : "note-" + id;
-    requestAnimationFrame(() => {
-      const button = document.getElementById(selector) ?? document.getElementById("animal-search");
-      button?.scrollIntoView({ block: "center" });
-      button?.focus({ preventScroll: true });
-    });
+    focusAfterRender(
+      () => document.getElementById(selector) ?? document.getElementById("animal-search"),
+      "center",
+    );
   }
 
   function compose(animal?: Animal) {
@@ -131,11 +127,7 @@ export default function Home() {
     if (section !== "animals") move("animals");
     setMessage("");
     setWriting(true);
-    requestAnimationFrame(() => {
-      const field = document.getElementById("memo-text");
-      field?.scrollIntoView({ block: "center" });
-      field?.focus({ preventScroll: true });
-    });
+    focusAfterRender(() => document.getElementById("memo-text"), "center");
   }
   return (
     <main className="site-shell" data-writing={writing}>

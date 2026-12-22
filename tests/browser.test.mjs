@@ -510,6 +510,34 @@ test("a browser without password protection never falls back to an unprotected d
   assert.deepEqual(downloads, []);
 });
 
+test("opening a visit respects focus in a new draft and keeps import disabled", async (t) => {
+  const { page, open, click } = await notebook(t);
+  await open();
+  const memo = page.locator("#memo-text");
+  await memo.fill("アシカが日陰に集まった");
+  await click("メモを残す");
+  await click("履歴");
+  const row = page.locator(".history-row");
+  await row.press("Enter");
+  await page.locator(".timeline-item:focus").waitFor();
+  await click("履歴");
+  await row.waitFor();
+  const kept = await page.evaluate(async () => {
+    document.querySelector(".history-row").click();
+    await Promise.resolve();
+    const editor = document.querySelector("#memo-text");
+    editor.focus();
+    await new Promise(requestAnimationFrame);
+    return document.activeElement === editor;
+  });
+  assert.equal(kept, true);
+  await page.keyboard.insertText("もう一度泳ぎ始めた");
+  await click("履歴");
+  assert.equal(await page.getByRole("button", { name: "バックアップを読み込む" }).isDisabled(), true);
+  await click("書きかけに戻る");
+  assert.equal(await memo.inputValue(), "もう一度泳ぎ始めた");
+});
+
 test("an animal note keeps its prompt, search and return focus while remaining private", async (t) => {
   const { page, open, click } = await notebook(t);
   await open();
