@@ -97,7 +97,10 @@ test("visit search finds older notes and animal names without sending the query 
   await click("アミメキリンを見た");
   await click("履歴");
   const field = page.getByRole("searchbox", { name: "来園の履歴を検索" });
+  const exportAll = page.getByRole("button", { name: "全日分をテキストで保存" });
+  await exportAll.waitFor();
   await field.fill("れっさー　丸太");
+  assert.equal(await exportAll.count(), 0);
   const rows = page.locator(".history-row");
   assert.equal(await rows.count(), 1);
   assert.match(await rows.innerText(), /丸太で眠る/);
@@ -121,7 +124,9 @@ test("visit search finds older notes and animal names without sending the query 
   assert.equal(await rows.count(), 1);
   await field.fill("ライオン");
   await page.getByText("一致する記録がありません。").waitFor();
+  assert.equal(await exportAll.count(), 0);
   await click("検索を解除");
+  assert.equal(await exportAll.isVisible(), true);
   assert.equal(await rows.count(), 2);
   assert.equal(await field.evaluate((node) => document.activeElement === node), true);
   await field.fill("ｷﾘﾝ");
@@ -345,6 +350,46 @@ test("if storage is unavailable visitors can take a text copy before leaving", a
   assert.match(text, /木陰で休む/);
 });
 
+test("visit tools stay closed while searching and protect a draft from deletion", async (t) => {
+  const { page, open, click } = await notebook(t);
+  await open();
+  await click("アミメキリンを見た");
+  await click("履歴");
+  const saved = () => page.evaluate(() => localStorage.getItem("zoonote-journal-v2"));
+  const before = await saved();
+  const tools = page.getByRole("button", { name: "バックアップと削除" });
+  const clear = page.getByRole("button", { name: "このブラウザの記録を削除" });
+  const filter = page.getByRole("searchbox", { name: "来園の履歴を検索" });
+  await filter.fill("キリン");
+  assert.equal(await clear.count(), 0);
+  assert.equal(await page.locator("#backup-file").count(), 0);
+  assert.equal(await tools.getAttribute("aria-expanded"), "false");
+  await tools.press("Enter");
+  await clear.press("Enter");
+  await page.getByRole("button", { name: "キャンセル" }).press("Enter");
+  assert.equal(await saved(), before);
+  await page.locator("#clear-records:focus").waitFor();
+  await clear.press("Enter");
+  await tools.press("Space");
+  await tools.press("Enter");
+  assert.equal(await page.getByRole("button", { name: "すべて削除する" }).count(), 0);
+  await click("バックアップを保存");
+  const field = page.getByLabel("保存用パスワード", { exact: true });
+  await field.fill("未確定");
+  await tools.click();
+  assert.equal(await field.count(), 0);
+  assert.equal(await filter.inputValue(), "キリン");
+  await click("観察する");
+  await page.fill("#memo-text", "歩き出す前");
+  await click("履歴");
+  assert.equal(await tools.getAttribute("aria-expanded"), "false");
+  await tools.press("Enter");
+  assert.equal(await clear.isDisabled(), true);
+  await click("書きかけに戻る");
+  assert.equal(await page.inputValue("#memo-text"), "歩き出す前");
+  assert.equal(await saved(), before);
+});
+
 test("a backup transfers visits between browsers only after confirmation and only once", async (t) => {
   const source = await notebook(t);
   await source.open();
@@ -353,6 +398,7 @@ test("a backup transfers visits between browsers only after confirmation and onl
   await source.page.fill("#memo-text", "木の上で眠る");
   await source.click("メモを残す");
   await source.click("履歴");
+  await source.click("バックアップと削除");
   await source.click("バックアップを保存");
   await source.page.getByText("旧版のJSON形式を使う").click();
   const [file] = await Promise.all([
@@ -366,6 +412,7 @@ test("a backup transfers visits between browsers only after confirmation and onl
   await open();
   await click("アミメキリンを見た");
   await click("履歴");
+  await click("バックアップと削除");
   const saved = () => page.evaluate(() => localStorage.getItem("zoonote-journal-v2"));
   const before = await saved();
   const input = page.locator("#backup-file");
@@ -404,6 +451,7 @@ test("a long backup keeps the result in view and older visits reachable", async 
   const { page, open, click } = await notebook(t);
   await open();
   await click("履歴");
+  await click("バックアップ");
   const notes = Array.from({ length: 44 }, (_, index) => ({
     id: index + 1,
     area: "山",
@@ -444,6 +492,7 @@ test("protected notes stay private during transfer and are only added after revi
   await source.page.fill("#memo-text", observation);
   await source.click("メモを残す");
   await source.click("履歴");
+  await source.click("バックアップと削除");
   const downloads = [];
   source.page.on("download", (file) => downloads.push(file.suggestedFilename()));
   await source.click("バックアップを保存");
@@ -462,6 +511,7 @@ test("protected notes stay private during transfer and are only added after revi
   const { page, open, click } = await notebook(t);
   await open();
   await click("履歴");
+  await click("バックアップ");
   const load = () =>
     page.setInputFiles("#backup-file", {
       name: "notes.zoonote",
@@ -499,6 +549,7 @@ test("a browser without password protection never falls back to an unprotected d
   await open();
   await click("レッサーパンダを見た");
   await click("履歴");
+  await click("バックアップと削除");
   const downloads = [];
   page.on("download", (file) => downloads.push(file.suggestedFilename()));
   await click("バックアップを保存");
@@ -533,6 +584,7 @@ test("opening a visit respects focus in a new draft and keeps import disabled", 
   assert.equal(kept, true);
   await page.keyboard.insertText("もう一度泳ぎ始めた");
   await click("履歴");
+  await click("バックアップと削除");
   assert.equal(await page.getByRole("button", { name: "バックアップを読み込む" }).isDisabled(), true);
   await click("書きかけに戻る");
   assert.equal(await memo.inputValue(), "もう一度泳ぎ始めた");
