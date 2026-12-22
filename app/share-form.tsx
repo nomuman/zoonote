@@ -230,8 +230,8 @@ export function ShareForm({ date, loading, sending, setSending, posted }: Props)
               value={shareVisibility}
               onChange={(event) => setShareVisibility(event.target.value)}
             >
-              <option value="unlisted">リンクを知っている人</option>
-              <option value="public">全体に公開</option>
+              <option value="unlisted">リンク限定</option>
+              <option value="public">全体公開</option>
             </select>
           </div>
         </div>
