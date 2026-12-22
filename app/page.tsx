@@ -29,7 +29,8 @@ export default function Home() {
   const [writing, setWriting] = useState(false);
   const noteOrigin = useRef<number | null>(null);
   const [draft, setDraft] = useState<Note | null>(null);
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [tools, setTools] = useState<"closed" | "backup" | "clear">("closed");
+  const hasDraft = !!draft?.text.trim();
   const animals = [...initialAnimals, ...journal.species];
   const current = visitFor(journal, date);
   const loading = status === "loading";
@@ -45,7 +46,7 @@ export default function Home() {
       setWriting(false);
       setSection(destination);
       if (destination === "community") setVisitedCommunity(true);
-      setConfirmClear(false);
+      setTools("closed");
     };
     const timer = window.setTimeout(sync, 0);
     window.addEventListener("popstate", sync);
@@ -72,7 +73,7 @@ export default function Home() {
     }
     if (to === "community") setVisitedCommunity(true);
     if (!keepMessage) setMessage("");
-    setConfirmClear(false);
+    setTools("closed");
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
@@ -171,7 +172,7 @@ export default function Home() {
           disabled={loading}
         >
           {!writing && <Icon name="note" />}
-          {writing ? "一覧に戻る" : draft?.text.trim() ? "書きかけに戻る" : "メモを書く"}
+          {writing ? "一覧に戻る" : hasDraft ? "書きかけに戻る" : "メモを書く"}
         </button>
       </header>
       <div id="main-content" tabIndex={-1}>
@@ -273,10 +274,74 @@ export default function Home() {
           <div className="history-wrap">
             <div className="history-heading">
               <h1>来園の履歴</h1>
-              {!confirmClear && hasRecords && (
-                <button className="plain" onClick={() => document.getElementById("backup-title")?.focus()}>
-                  記録を引き継ぐ
+              <button
+                className="plain history-toggle"
+                aria-controls="visit-tools"
+                aria-expanded={tools !== "closed"}
+                onClick={() => setTools(tools === "closed" ? "backup" : "closed")}
+              >
+                {hasRecords ? "バックアップと削除" : "バックアップ"}
+                <Icon name="right" size={16} />
+              </button>
+            </div>
+            <div id="visit-tools" hidden={tools === "closed"}>
+              {tools === "backup" && (
+                <JournalBackup
+                  journal={journal}
+                  hasEntries={hasRecords}
+                  canImport={status === "ready"}
+                  hasDraft={hasDraft}
+                  restore={restore}
+                />
+              )}
+              {hasRecords && tools === "backup" && (
+                <button
+                  id="clear-records"
+                  className="delete-button"
+                  disabled={status !== "ready" || hasDraft}
+                  onClick={() => {
+                    setTools("clear");
+                    focusAfterRender(() => document.getElementById("clear-title"));
+                  }}
+                >
+                  このブラウザの記録を削除
                 </button>
+              )}
+              {hasRecords && tools === "clear" && (
+                <section className="manage" aria-labelledby="clear-title">
+                  <h2 id="clear-title" tabIndex={-1}>
+                    全期間の記録を削除しますか？
+                  </h2>
+                  <p>
+                    旧版を含むすべての観察メモ、動物の印、追加した動物をこのブラウザから消します。共有した投稿と保存済みのファイルは残ります。
+                  </p>
+                  <p>元に戻せません。必要な記録は先にバックアップしてください。</p>
+                  <div className="inline-actions">
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        setTools("backup");
+                        focusAfterRender(() => document.getElementById("clear-records"));
+                      }}
+                    >
+                      キャンセル
+                    </button>
+                    <button
+                      className="delete-button"
+                      disabled={status !== "ready" || hasDraft}
+                      onClick={() => {
+                        if (clear()) {
+                          noteOrigin.current = null;
+                          setHistoryQuery("");
+                          setDraft(null);
+                          move("animals", true);
+                        }
+                      }}
+                    >
+                      すべて削除する
+                    </button>
+                  </div>
+                </section>
               )}
             </div>
             <History
@@ -287,55 +352,7 @@ export default function Home() {
               query={historyQuery}
               setQuery={setHistoryQuery}
             />
-            {!confirmClear && (
-              <JournalBackup
-                journal={journal}
-                hasEntries={hasRecords}
-                canImport={status === "ready"}
-                hasDraft={!!draft?.text.trim()}
-                restore={restore}
-              />
-            )}
-            {hasRecords && (
-              <section className="manage">
-                <h2>記録の保存先</h2>
-                <p>このブラウザを使う人はメモを読めます。データを消す前にバックアップしてください。</p>
-                {confirmClear ? (
-                  <div role="group" aria-label="全期間の削除">
-                    <p>
-                      旧版を含むすべての観察メモ、動物の印、追加した動物をこのブラウザから消します。共有した投稿と保存済みのファイルは残ります。この操作は取り消せません。
-                    </p>
-                    <div className="inline-actions">
-                      <button className="secondary" onClick={() => setConfirmClear(false)}>
-                        キャンセル
-                      </button>
-                      <button
-                        className="delete-button"
-                        onClick={() => {
-                          if (clear()) {
-                            noteOrigin.current = null;
-                            setHistoryQuery("");
-                            setDraft(null);
-                            setConfirmClear(false);
-                            move("animals", true);
-                          }
-                        }}
-                      >
-                        すべて削除する
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    className="delete-button"
-                    disabled={status !== "ready"}
-                    onClick={() => setConfirmClear(true)}
-                  >
-                    このブラウザの記録を削除
-                  </button>
-                )}
-              </section>
-            )}
+            {hasRecords && <p className="muted">このブラウザを使う人はメモを読めます。</p>}
           </div>
         )}
         <div hidden={section !== "community"}>{visitedCommunity && today && <Community date={today} />}</div>

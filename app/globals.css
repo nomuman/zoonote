@@ -626,6 +626,13 @@ nav [aria-current="page"] {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+.history-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+#visit-tools {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1rem;
+}
 .backup .inline-actions {
   flex-wrap: wrap;
   gap: 0.65rem;
@@ -744,11 +751,11 @@ nav [aria-current="page"] {
   border: 2px solid var(--paper);
 }
 .manage {
-  margin-top: 2rem;
+  margin-top: 0.7rem;
   border-top: 1px solid var(--line);
   font-size: 0.9rem;
 }
-.manage .delete-button {
+#visit-tools .delete-button {
   padding-left: 0;
 }
 .warning,

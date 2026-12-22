@@ -3,6 +3,7 @@ import { previewBackup, type BackupPlan, type applyBackup } from "../lib/backup"
 import type { Journal } from "../lib/notebook";
 import { maxFileBytes, readBackupFile } from "../lib/protected-backup";
 import { BackupPassword } from "./backup-password";
+import { focusAfterRender } from "./focus";
 import { Icon } from "./icons";
 
 type Props = {
@@ -71,21 +72,21 @@ export function JournalBackup({ journal, hasEntries, canImport, hasDraft, restor
   }
 
   function focusStatus() {
-    requestAnimationFrame(() => {
-      status.current?.focus({ preventScroll: true });
-      status.current?.scrollIntoView({ block: "center" });
-    });
+    if (
+      document.activeElement === document.body ||
+      status.current?.closest("section")?.contains(document.activeElement)
+    ) {
+      focusAfterRender(() => status.current, "center");
+    }
   }
 
   return (
     <section className="manage backup" aria-labelledby="backup-title">
-      <h2 id="backup-title" tabIndex={-1}>
-        記録を引き継ぐ
-      </h2>
+      <h2 id="backup-title">記録を引き継ぐ</h2>
       <p>
         {hasEntries
-          ? "別の端末で使うときは、ここで保存したファイルを移してください。"
-          : "前の端末で保存したファイルを選ぶと、追加する記録を確認できます。"}
+          ? "保存したファイルを新しい端末に移して読み込みます。"
+          : "追加する記録は読み込み後に確認できます。"}
       </p>
       {transfer ? (
         <BackupPassword file={transfer} journal={journal} finish={finish} review={review} />
@@ -130,7 +131,7 @@ export function JournalBackup({ journal, hasEntries, canImport, hasDraft, restor
         </div>
       )}
       <p className="muted">書きかけのメモ、写真、共有した投稿、ログイン情報は含みません。</p>
-      {hasDraft && <p className="warning">「観察する」で入力中のメモを保存してから読み込んでください。</p>}
+      {hasDraft && <p className="warning">先に「書きかけに戻る」からメモを保存してください。</p>}
       <div role="status" tabIndex={-1} ref={status}>
         {reading ? "ファイルを確認しています…" : message && <p>{message}</p>}
         {pending && (

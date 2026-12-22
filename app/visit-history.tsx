@@ -145,7 +145,7 @@ export function History({
           以前の記録を表示
         </button>
       )}
-      {days.length > 0 && (
+      {days.length > 0 && !query && (
         <button className="secondary" onClick={() => exportBook(journal, animals)}>
           <Icon name="download" />
           全日分をテキストで保存
