@@ -63,7 +63,7 @@ export function Notes({ date, today, journal, notes, animals, draft, change, sav
         <h2 id="memo-title">{selected.id ? "メモを編集" : "観察メモ"}</h2>
         <p className="note-scope" id="memo-scope">
           <Icon name="lock" size={15} />
-          このメモは共有されません。
+          このメモは共有しません
         </p>
         {!date && disabled && notes.length > 0 && (
           <p className="muted">
@@ -88,7 +88,6 @@ export function Notes({ date, today, journal, notes, animals, draft, change, sav
           disabled={disabled}
           id="memo-text"
           aria-describedby={prompt ? "memo-prompt memo-scope" : "memo-scope"}
-          placeholder={prompt ? "気づいたこと" : "例　ペンギンが水に入る前に羽を振った。"}
           value={selected.text}
           onChange={(e) => {
             setError("");

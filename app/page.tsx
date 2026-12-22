@@ -187,7 +187,7 @@ export default function Home() {
           <header className="cover">
             <div className="cover-copy">
               <h1>{isToday ? "今日の来園ノート" : date ? visitLabel(date) + "の記録" : "日付不明の記録"}</h1>
-              {hasVisit ? (
+              {hasVisit && (
                 <div className="cover-count">
                   <span>
                     <Icon name="eye" size={18} />
@@ -198,8 +198,6 @@ export default function Home() {
                     メモ <b>{current.notes.length}</b> 件
                   </span>
                 </div>
-              ) : (
-                <p>キリンは、どうやって葉をつまむ？</p>
               )}
             </div>
           </header>
@@ -238,7 +236,7 @@ export default function Home() {
               {status === "conflict"
                 ? "別のタブで記録が更新されたため、自動保存を停止しました。"
                 : "このブラウザの保存領域を読み書きできないため、自動保存を停止しました。"}
-              入力中のメモを確定し、ページを閉じる前に「履歴」でバックアップを保存してください。テキストでも書き出せます。
+              メモを確定し、閉じる前に「履歴」でバックアップしてください。
             </p>
             <button className="secondary" onClick={() => exportBook(journal, animals)}>
               <Icon name="download" />
@@ -309,9 +307,7 @@ export default function Home() {
             {hasRecords && (
               <section className="manage">
                 <h2>記録の保存先</h2>
-                <p>
-                  観察メモはこのブラウザを使う人が読めます。ブラウザのデータを消す前に、必要な記録をバックアップしてください。
-                </p>
+                <p>このブラウザを使う人はメモを読めます。データを消す前にバックアップしてください。</p>
                 {confirmClear ? (
                   <div role="group" aria-label="全期間の削除">
                     <p>

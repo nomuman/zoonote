@@ -280,7 +280,7 @@ nav [aria-current="page"] {
   position: relative;
   display: flex;
   align-items: center;
-  min-height: clamp(200px, 19vw, 250px);
+  min-height: clamp(180px, 16vw, 224px);
   border-radius: 20px;
   overflow: hidden;
   background: #103e30;
@@ -302,17 +302,10 @@ nav [aria-current="page"] {
   line-height: 1.5;
   letter-spacing: 0.018em;
 }
-.cover-copy p {
-  font-family: var(--serif);
-  color: #f6deb0;
-  font-weight: 600;
-  margin-top: 0.72rem;
-  font-size: clamp(1rem, 1.6vw, 1.22rem);
-}
 .cover-count {
   flex-wrap: wrap;
   gap: 1.5rem;
-  margin-top: clamp(1.4rem, 3vw, 2.3rem);
+  margin-top: 1.15rem;
 }
 .cover-count span {
   gap: 0.36rem;
@@ -432,8 +425,12 @@ nav [aria-current="page"] {
   grid-template-columns: clamp(82px, 8.1vw, 102px) 1fr auto;
   align-items: start;
   column-gap: 1.25rem;
-  padding: 1.48rem 0 0.91rem;
+  padding: 1rem 0 0.68rem;
   border-bottom: 1px solid var(--line);
+}
+.animal-row > .portrait {
+  grid-row: 1 / 3;
+  align-self: center;
 }
 .portrait {
   display: block;
@@ -480,12 +477,6 @@ nav [aria-current="page"] {
   margin-top: 0.2rem;
   font-size: 0.81rem;
 }
-.question {
-  font-size: 0.94rem;
-  line-height: 1.75;
-  color: var(--secondary);
-  margin-top: 0.35rem;
-}
 .seen {
   border: 1px solid #739182;
   min-width: 5.7rem;
@@ -506,6 +497,8 @@ nav [aria-current="page"] {
   margin: 0.4rem 0 0 -0.35rem;
 }
 .animal-actions button {
+  min-width: 44px;
+  min-height: 44px;
   color: var(--muted);
   font-size: 0.84rem;
   font-weight: 550;
@@ -1061,10 +1054,6 @@ body:has(dialog[open]) {
     column-gap: 0.85rem;
     grid-template-columns: 70px 1fr auto;
   }
-  .animal-actions {
-    grid-column: 1/-1;
-    margin-top: 0.58rem;
-  }
   .notebook-layout {
     column-gap: 1.5rem;
   }
@@ -1102,13 +1091,6 @@ body:has(dialog[open]) {
   }
   .cover-copy {
     padding-left: 1.48rem;
-  }
-  .cover-copy p {
-    font-size: 0.93rem;
-  }
-  .animal-actions {
-    grid-column: 2/-1;
-    margin-top: 0.3rem;
   }
   .animal-row {
     grid-template-columns: 88px 1fr auto;
@@ -1165,7 +1147,7 @@ body:has(dialog[open]) {
   }
   .cover {
     align-items: flex-end;
-    min-height: clamp(160px, 38vw, 216px);
+    min-height: clamp(136px, 35vw, 190px);
     border-radius: 15px;
   }
   .cover::before {
@@ -1179,11 +1161,6 @@ body:has(dialog[open]) {
   }
   .cover-copy h1 {
     font-size: clamp(1.25rem, 5vw, 1.7rem);
-  }
-  .cover-copy p {
-    line-height: 1.7;
-    margin-top: 0.44rem;
-    max-width: 14em;
   }
   .cover-count {
     margin-top: 1rem;
@@ -1257,10 +1234,6 @@ body:has(dialog[open]) {
     font-size: clamp(1.1rem, 5vw, 1.42rem);
     line-height: 1.47;
   }
-  .cover-copy p {
-    max-width: 11em;
-    font-size: 0.82rem;
-  }
   .cover-count {
     gap: 0.55rem;
   }
@@ -1305,42 +1278,22 @@ body:has(dialog[open]) {
   .animal-row {
     grid-template-columns: 68px 1fr auto;
     column-gap: 0.74rem;
-    padding: 1.1rem 0 0.53rem;
-  }
-  .animal-copy {
-    display: contents;
-  }
-  .animal-copy h3,
-  .animal-copy .muted {
-    grid-column: 2;
-    align-self: end;
-  }
-  .animal-copy .muted {
-    align-self: start;
+    padding: 0.8rem 0 0.45rem;
   }
   .animal-copy h3 {
     font-size: 1rem;
   }
-  .animal-copy .question {
-    grid-column: 2/-1;
-    margin-top: 0.34rem;
-    font-size: 0.84rem;
-  }
   .animal-row > .portrait {
-    grid-row: 1/4;
     align-self: start;
   }
   .animal-row > .seen {
     min-width: 4.6rem;
     padding-inline: 0.55rem;
     font-size: 0.8rem;
-    grid-column: 3;
-    grid-row: 1/3;
   }
   .animal-row .animal-actions {
-    grid-column: 1/-1;
     gap: 0.1rem 0.7rem;
-    margin: 0.52rem 0 0;
+    margin: 0.1rem 0 0 -0.15rem;
   }
   .animal-actions button {
     font-size: 0.77rem;
@@ -1379,9 +1332,6 @@ body:has(dialog[open]) {
   }
   .cover-copy {
     padding-left: 0.74rem;
-  }
-  .cover-copy p {
-    max-width: 9em;
   }
   .top-note {
     padding-inline: 0.7rem;

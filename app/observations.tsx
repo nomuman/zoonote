@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { initialAnimals } from "../lib/animals";
 import {
   addAnimal,
@@ -32,6 +32,7 @@ type Props = {
 };
 
 export function Observations({ journal, animals, sightings, date, today, disabled, save, note }: Props) {
+  const emptyReset = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -63,6 +64,14 @@ export function Observations({ journal, animals, sightings, date, today, disable
     const time =
       date === today ? new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }) : "";
     save(toggleMark(journal, date, id, key, time), "");
+    if (filter === key) {
+      const index = visible.findIndex((row) => row.id === id);
+      const next = visible[index + 1] ?? visible[index - 1];
+      requestAnimationFrame(() => {
+        if (next) document.getElementById(key + "-" + next.id)?.focus();
+        else emptyReset.current?.focus();
+      });
+    }
   }
   function openEditor(animal: Animal) {
     setProblem("");
@@ -88,7 +97,7 @@ export function Observations({ journal, animals, sightings, date, today, disable
     setEditing(null);
     resetFilters();
     const target = id || next.species.at(-1)?.id;
-    requestAnimationFrame(() => document.getElementById("mark-" + target)?.focus());
+    requestAnimationFrame(() => document.getElementById("seen-" + target)?.focus());
   }
   return (
     <section id="animals" aria-labelledby="animals-title" className="observations">
@@ -113,7 +122,6 @@ export function Observations({ journal, animals, sightings, date, today, disable
                 id="species-name"
                 maxLength={50}
                 required
-                placeholder="例　コアラ"
                 value={editing.name}
                 onChange={(e) => setEditing({ ...editing, name: e.target.value })}
               />
@@ -150,7 +158,7 @@ export function Observations({ journal, animals, sightings, date, today, disable
             id="animal-search"
             type="search"
             aria-label="動物名やエリアで検索"
-            placeholder="動物名やエリアで検索"
+            placeholder="動物名・エリア"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -183,11 +191,10 @@ export function Observations({ journal, animals, sightings, date, today, disable
               <div className="animal-copy">
                 <h3>{name}</h3>
                 {animal.area && <p className="muted">{animal.area}</p>}
-                {animal.note && <p className="question">{animal.note}</p>}
               </div>
               <button
                 type="button"
-                id={"mark-" + id}
+                id={"seen-" + id}
                 className="seen"
                 aria-label={name + "を見た"}
                 aria-pressed={checked}
@@ -208,15 +215,18 @@ export function Observations({ journal, animals, sightings, date, today, disable
                   メモ
                 </button>
                 <button
+                  id={"favorite-" + id}
+                  title="お気に入り"
                   aria-label={name + "をお気に入り"}
                   aria-pressed={favorite}
                   onClick={() => update(id, "favorite")}
                   disabled={disabled}
                 >
-                  <Icon name="heart" size={17} solid={favorite} />
-                  お気に入り
+                  <Icon name="heart" size={19} solid={favorite} />
                 </button>
                 <button
+                  id={"nextVisit-" + id}
+                  title="次回見たい"
                   aria-label={name + "を次回見たい"}
                   aria-pressed={plan}
                   onClick={() => update(id, "nextVisit")}
@@ -239,7 +249,7 @@ export function Observations({ journal, animals, sightings, date, today, disable
             <p role="status">
               {candidates.length ? "この印をつけた動物はいません。" : "一致する動物がいません。"}
             </p>
-            <button className="secondary" onClick={resetFilters}>
+            <button ref={emptyReset} className="secondary" onClick={resetFilters}>
               すべての動物を見る
             </button>
           </div>
