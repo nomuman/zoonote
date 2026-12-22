@@ -61,6 +61,25 @@ async function notebook(t) {
   return { page, click, date, open };
 }
 
+test("the visit date and animal search fit on a narrow screen with large text", async (t) => {
+  const { page, open, date, click } = await notebook(t);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open();
+  const label = page.locator(".date-field");
+  assert.ok((await label.boundingBox()).height <= (await date.boundingBox()).height + 1);
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  const visit = await date.boundingBox();
+  assert.ok(visit && visit.width >= 160 && visit.x >= 0 && visit.x + visit.width <= 321);
+  const search = page.locator(".find-animals input");
+  assert.ok((await search.boundingBox()).width >= 150);
+  await date.fill("2025-03-05");
+  await search.fill("れっさー");
+  await click("レッサーパンダを見た");
+  await click("履歴");
+  assert.match(await page.locator(".history-row").innerText(), /2025年3月5日/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+});
+
 test("the date of a draft stays fixed at midnight and both visits survive a reload", async (t) => {
   const { page, click, date, open } = await notebook(t);
   await page.clock.install({ time: new Date("2025-02-28T23:59:10+09:00") });

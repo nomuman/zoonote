@@ -204,6 +204,7 @@ h3 {
   margin: 0 auto;
 }
 .site-shell {
+  container-type: inline-size;
   padding: 0 clamp(1.1rem, 4.5vw, 3rem) 5rem;
 }
 .topbar,
@@ -369,6 +370,9 @@ nav [aria-current="page"] {
 }
 .section-heading .plain {
   padding-right: 0;
+}
+.observations {
+  container-type: inline-size;
 }
 .find-animals {
   display: grid;
@@ -1345,6 +1349,49 @@ body:has(dialog[open]) {
   }
   .history-row .portrait-group {
     display: none;
+  }
+}
+@container (width < 17rem) {
+  .search input {
+    padding-left: 1.6rem;
+  }
+  .search svg {
+    left: 0.4rem;
+  }
+  .find-animals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .animal-row {
+    grid-template-columns: 54px minmax(0, 1fr);
+    row-gap: 0.45rem;
+  }
+  .animal-row > .portrait {
+    grid-row: auto;
+    align-self: start;
+  }
+  .animal-row > .seen,
+  .animal-actions {
+    grid-column: 1 / -1;
+  }
+}
+@container (width < 13rem) {
+  .date-field {
+    align-items: start;
+    flex-direction: column;
+    max-width: 100%;
+    gap: 0;
+  }
+  .date-field input {
+    width: 100%;
+    min-width: 0;
+  }
+  nav {
+    gap: 0.1rem;
+  }
+  nav button {
+    flex: 1;
+    padding-inline: 0;
+    text-wrap: balance;
   }
 }
 @media (prefers-reduced-motion: reduce) {
