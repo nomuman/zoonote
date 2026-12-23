@@ -37,6 +37,8 @@ export function Observations({ journal, animals, sightings, date, today, disable
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [showFilters, setShowFilters] = useState(false);
+  const [expanded, setExpanded] = useState<number | null>(null);
   const [editing, setEditing] = useState<Animal | null>(null);
   const [problem, setProblem] = useState("");
   const seen = new Map(sightings.map((row) => [row.id, row.time]));
@@ -54,12 +56,19 @@ export function Observations({ journal, animals, sightings, date, today, disable
   };
   const visible = lists[filter];
   const options = filters.filter(({ key }) => key === "all" || key === filter || lists[key].length > 0);
+  const active = [category, filter !== "all" && filters.find((f) => f.key === filter)?.label]
+    .filter(Boolean)
+    .join("・");
 
-  function resetFilters() {
-    setQuery("");
+  function clearFilters() {
+    setExpanded(null);
     setCategory("");
     setFilter("all");
     document.getElementById("animal-search")?.focus();
+  }
+  function resetFilters() {
+    setQuery("");
+    clearFilters();
   }
   function update(id: number, key: Exclude<Filter, "all">) {
     const time =
@@ -68,7 +77,9 @@ export function Observations({ journal, animals, sightings, date, today, disable
     if (filter === key) {
       const index = visible.findIndex((row) => row.id === id);
       const next = visible[index + 1] ?? visible[index - 1];
-      focusAfterRender(() => (next ? document.getElementById(key + "-" + next.id) : emptyReset.current));
+      setExpanded(null);
+      const prefix = key === "seen" ? "seen-" : "more-";
+      focusAfterRender(() => (next ? document.getElementById(prefix + next.id) : emptyReset.current));
     }
   }
   function openEditor(animal: Animal) {
@@ -99,17 +110,9 @@ export function Observations({ journal, animals, sightings, date, today, disable
   }
   return (
     <section id="animals" aria-labelledby="animals-title" className="observations">
-      <div className="section-heading">
-        <h2 id="animals-title">動物の記録</h2>
-        <button
-          className="plain"
-          disabled={disabled}
-          onClick={() => openEditor({ id: 0, name: query.trim(), area: "" })}
-        >
-          <Icon name="plus" size={17} />
-          動物を追加
-        </button>
-      </div>
+      <h2 className="visually-hidden" id="animals-title">
+        動物の記録
+      </h2>
       {editing && (
         <form onSubmit={submit} className="editor">
           <h3>{editing.id ? "動物の情報を編集" : "動物を追加"}</h3>
@@ -143,7 +146,15 @@ export function Observations({ journal, animals, sightings, date, today, disable
             <button className="primary" type="submit">
               {editing.id ? "動物の情報を保存" : "追加する"}
             </button>
-            <button className="plain" type="button" onClick={() => setEditing(null)}>
+            <button
+              className="plain"
+              type="button"
+              onClick={() => {
+                const origin = editing.id ? "more-" + editing.id : "add-animal";
+                setEditing(null);
+                focusAfterRender(() => document.getElementById(origin) ?? document.getElementById("animal-search"));
+              }}
+            >
               キャンセル
             </button>
           </div>
@@ -158,23 +169,62 @@ export function Observations({ journal, animals, sightings, date, today, disable
             aria-label="動物名やエリアで検索"
             placeholder="動物名・エリア"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setExpanded(null);
+            }}
           />
         </label>
-        <select aria-label="エリアで絞り込む" value={category} onChange={(e) => setCategory(e.target.value)}>
+        <button
+          type="button"
+          className="filter-toggle"
+          aria-controls="filter-panel"
+          aria-expanded={showFilters}
+          onClick={() => setShowFilters(!showFilters)}
+        >
+          <Icon name="tune" size={18} />
+          絞り込み
+        </button>
+      </div>
+      <div hidden={!showFilters} id="filter-panel">
+        <select
+          aria-label="エリアで絞り込む"
+          value={category}
+          onChange={(e) => {
+            setCategory(e.target.value);
+            setExpanded(null);
+          }}
+        >
           <option value="">全エリア</option>
           {["森", "アフリカ", "水辺", ...(journal.species.length ? ["追加した動物"] : [])].map((group) => (
             <option key={group}>{group}</option>
           ))}
         </select>
+        {options.length > 1 && (
+          <div className="filters" role="group" aria-label="動物を絞り込む">
+            {options.map((item) => (
+              <button
+                aria-pressed={filter === item.key}
+                key={item.key}
+                onClick={() => {
+                  setFilter(item.key);
+                  setExpanded(null);
+                }}
+              >
+                {item.label} <span>{lists[item.key].length}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-      {options.length > 1 && (
-        <div className="filters" role="group" aria-label="動物を絞り込む">
-          {options.map((item) => (
-            <button aria-pressed={filter === item.key} key={item.key} onClick={() => setFilter(item.key)}>
-              {item.label} <span>{lists[item.key].length}</span>
-            </button>
-          ))}
+      {active && (
+        <div className="filter-summary">
+          <span role="status">
+            {active} · {visible.length}件
+          </span>
+          <button className="plain" onClick={clearFilters}>
+            絞り込みを解除
+          </button>
         </div>
       )}
       <div className="animal-list">
@@ -184,12 +234,47 @@ export function Observations({ journal, animals, sightings, date, today, disable
           const favorite = favorites.has(id);
           const plan = plans.has(id);
           return (
-            <article className="animal-row" key={id}>
-              <Portrait id={id} />
+            <article
+              className="animal-row"
+              key={id}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && expanded === id) {
+                  setExpanded(null);
+                  document.getElementById("more-" + id)?.focus();
+                }
+              }}
+            >
+              <div className="field-portrait">
+                <Portrait id={id} />
+                {(favorite || plan) && (
+                  <span className="field-marks">
+                    {favorite && (
+                      <span className="favorite-mark" role="img" aria-label="お気に入り">
+                        <Icon name="heart" size={13} solid />
+                      </span>
+                    )}
+                    {plan && (
+                      <span role="img" aria-label="次回見たい">
+                        <Icon name="bookmark" size={13} solid />
+                      </span>
+                    )}
+                  </span>
+                )}
+              </div>
               <div className="animal-copy">
                 <h3>{name}</h3>
                 {animal.area && <p className="muted">{animal.area}</p>}
               </div>
+              <button
+                type="button"
+                id={"note-" + id}
+                className="row-note"
+                aria-label={name + "のメモを書く"}
+                onClick={() => note(animal)}
+                disabled={disabled}
+              >
+                メモ
+              </button>
               <button
                 type="button"
                 id={"seen-" + id}
@@ -202,16 +287,23 @@ export function Observations({ journal, animals, sightings, date, today, disable
                 <Icon name={checked ? "check" : "eye"} />
                 {checked && seen.get(id) ? seen.get(id) : "見た"}
               </button>
-              <div className="animal-actions">
-                <button
-                  id={"note-" + id}
-                  aria-label={name + "のメモを書く"}
-                  onClick={() => note(animal)}
-                  disabled={disabled}
-                >
-                  <Icon name="note" size={17} />
-                  メモ
-                </button>
+              <button
+                type="button"
+                id={"more-" + id}
+                title="お気に入り・次回見たい・その他"
+                aria-label={name + "のその他の操作"}
+                aria-controls={"marks-" + id}
+                aria-expanded={expanded === id}
+                className="show-marks"
+                onClick={() => setExpanded(expanded === id ? null : id)}
+              >
+                <Icon name="more" size={20} />
+              </button>
+              <div
+                className="animal-actions"
+                hidden={expanded !== id}
+                id={"marks-" + id}
+              >
                 <button
                   id={"favorite-" + id}
                   title="お気に入り"
@@ -221,9 +313,11 @@ export function Observations({ journal, animals, sightings, date, today, disable
                   disabled={disabled}
                 >
                   <Icon name="heart" size={19} solid={favorite} />
+                  お気に入り
                 </button>
                 <button
                   id={"nextVisit-" + id}
+                  className="next-visit"
                   title="次回見たい"
                   aria-label={name + "を次回見たい"}
                   aria-pressed={plan}
@@ -252,6 +346,17 @@ export function Observations({ journal, animals, sightings, date, today, disable
             </button>
           </div>
         )}
+      </div>
+      <div className="add-animal">
+        <button
+          id="add-animal"
+          className="plain"
+          disabled={disabled}
+          onClick={() => openEditor({ id: 0, name: query.trim(), area: "" })}
+        >
+          <Icon name="plus" size={17} />
+          動物を追加
+        </button>
       </div>
     </section>
   );

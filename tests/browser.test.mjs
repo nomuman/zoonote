@@ -659,13 +659,17 @@ test("an animal note keeps its prompt, search and return focus while remaining p
 test("animal filters count only search results and preserve a way back when a mark is removed", async (t) => {
   const { page, open, click } = await notebook(t);
   await open();
+  await click("アミメキリンのその他の操作");
   await click("アミメキリンをお気に入り");
+  await click("レッサーパンダのその他の操作");
   await click("レッサーパンダをお気に入り");
   const search = page.locator("#animal-search");
   await search.fill("森");
+  await click("絞り込み");
   const filters = page.getByRole("group", { name: "動物を絞り込む" });
   await filters.getByRole("button", { name: /お気に入り\s*1/ }).click();
   assert.equal(await page.locator(".animal-row").count(), 1);
+  await click("レッサーパンダのその他の操作");
   await page.getByRole("button", { name: "レッサーパンダをお気に入り" }).press("Space");
   const reset = page.getByRole("button", { name: "すべての動物を見る" });
   await reset.and(page.locator(":focus")).waitFor();
@@ -673,8 +677,42 @@ test("animal filters count only search results and preserve a way back when a ma
   await page.waitForFunction(() => document.activeElement?.id === "animal-search");
   assert.equal(await search.inputValue(), "");
   assert.equal(await page.locator(".animal-row").count(), 6);
+  await click("レッサーパンダのその他の操作");
   await click("レッサーパンダをお気に入り");
   await filters.getByRole("button", { name: /お気に入り\s*2/ }).click();
+  await click("レッサーパンダのその他の操作");
   await page.getByRole("button", { name: "レッサーパンダをお気に入り" }).press("Space");
-  await page.getByRole("button", { name: "アミメキリンをお気に入り" }).and(page.locator(":focus")).waitFor();
+  await page
+    .getByRole("button", { name: "アミメキリンのその他の操作" })
+    .and(page.locator(":focus"))
+    .waitFor();
+});
+
+test("a row keeps its note and sighting visible while secondary actions collapse", async (t) => {
+  const { page, open, click } = await notebook(t);
+  await open();
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const more = button("レッサーパンダのその他の操作");
+  const plan = button("レッサーパンダを次回見たい");
+  assert.equal(await more.getAttribute("aria-expanded"), "false");
+  assert.equal(await plan.isVisible(), false);
+  assert.equal(await button("レッサーパンダを見た").isVisible(), true);
+  assert.equal(await button("レッサーパンダのメモを書く").isVisible(), true);
+
+  await more.press("Enter");
+  await plan.press("Space");
+  assert.equal(await plan.getAttribute("aria-pressed"), "true");
+  await plan.press("Escape");
+  await more.and(page.locator(":focus")).waitFor();
+  assert.equal(await more.getAttribute("aria-expanded"), "false");
+  await page.getByRole("img", { name: "次回見たい" }).waitFor();
+
+  await click("絞り込み");
+  await page.getByRole("combobox", { name: "エリアで絞り込む" }).selectOption({ label: "森" });
+  await click("絞り込み");
+  assert.equal(await page.locator(".animal-row").count(), 2);
+  await click("絞り込みを解除");
+  assert.equal(await page.locator(".animal-row").count(), 6);
+  await more.click();
+  assert.equal(await plan.getAttribute("aria-pressed"), "true");
 });

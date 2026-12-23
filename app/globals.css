@@ -224,6 +224,14 @@ h3 {
 .report-button {
   color: var(--coral);
 }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .skip {
   position: fixed;
   left: 1rem;
@@ -312,6 +320,10 @@ nav [aria-current="page"] {
 }
 .top-note {
   border-radius: 999px;
+}
+.quiet-note {
+  color: var(--forest);
+  padding-inline: 0.4rem;
 }
 .cover {
   isolation: isolate;
@@ -413,11 +425,35 @@ nav [aria-current="page"] {
 }
 .find-animals {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(max-content, 27%);
-  gap: 0.6rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
 }
-.find-animals select {
-  width: auto;
+.filter-toggle {
+  padding-inline: 0.65rem;
+  color: var(--forest);
+  font-size: 0.85rem;
+}
+.filter-toggle[aria-expanded="true"],
+.show-marks[aria-expanded="true"] {
+  background: var(--leaf);
+}
+#filter-panel {
+  padding-top: 0.6rem;
+}
+.filter-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+.filter-summary button {
+  font-size: inherit;
+}
+.add-animal {
+  text-align: center;
+  padding-block: 0.7rem;
 }
 .search {
   position: relative;
@@ -464,17 +500,49 @@ nav [aria-current="page"] {
   background: var(--forest);
   color: white;
 }
+/* Keep the same columns as sightings and flags change. */
+.animal-list {
+  margin-top: 0.5rem;
+}
 .animal-row {
   display: grid;
-  grid-template-columns: clamp(82px, 8.1vw, 102px) 1fr auto;
-  align-items: start;
-  column-gap: 1.25rem;
-  padding: 1rem 0 0.68rem;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto 5.7rem 44px;
+  align-items: center;
+  gap: 0 0.65rem;
+  padding-block: 1rem;
   border-bottom: 1px solid var(--line);
 }
-.animal-row > .portrait {
-  grid-row: 1 / 3;
-  align-self: center;
+.field-portrait {
+  position: relative;
+}
+.field-marks {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  display: flex;
+  gap: 3px;
+  background: var(--paper);
+  border-radius: 12px;
+  padding: 3px;
+  line-height: 1;
+}
+.field-marks .favorite-mark {
+  color: var(--coral);
+}
+.row-note,
+.show-marks {
+  min-width: 44px;
+  padding-inline: 0;
+  color: var(--secondary);
+}
+.row-note {
+  font-size: 0.88rem;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  text-decoration-color: #9cb1a1;
+}
+.show-marks {
+  color: var(--muted);
 }
 .portrait {
   display: block;
@@ -534,11 +602,11 @@ nav [aria-current="page"] {
   border-color: var(--forest);
 }
 .animal-actions {
-  grid-column: 2/-1;
+  grid-column: 2 / -1;
   display: flex;
   flex-wrap: wrap;
-  gap: 0 0.65rem;
-  margin: 0.4rem 0 0 -0.35rem;
+  gap: 0.4rem;
+  margin: 0.45rem 0 0;
 }
 .animal-actions button {
   min-width: 44px;
@@ -552,7 +620,7 @@ nav [aria-current="page"] {
   color: var(--coral);
   font-weight: 750;
 }
-.animal-actions button:nth-child(3)[aria-pressed="true"] {
+.animal-actions .next-visit[aria-pressed="true"] {
   color: var(--forest);
 }
 .editor,
@@ -1088,6 +1156,10 @@ body:has(dialog[open]) {
   }
   .secondary:hover,
   .plain:hover,
+  .quiet-note:hover,
+  .filter-toggle:hover,
+  .row-note:hover,
+  .show-marks:hover,
   .animal-actions button:hover,
   .seen:hover:not([aria-pressed="true"]),
   .filters button:hover,
@@ -1100,10 +1172,6 @@ body:has(dialog[open]) {
 @media (max-width: 960px) {
   .site-shell {
     padding-inline: 1.4rem;
-  }
-  .animal-row {
-    column-gap: 0.85rem;
-    grid-template-columns: 70px 1fr auto;
   }
   .notebook-layout {
     column-gap: 1.5rem;
@@ -1143,10 +1211,6 @@ body:has(dialog[open]) {
   .cover-copy {
     padding-left: 1.48rem;
   }
-  .animal-row {
-    grid-template-columns: 88px 1fr auto;
-    column-gap: 1.1rem;
-  }
   .notes-panel {
     margin-top: 0.32rem;
   }
@@ -1163,8 +1227,8 @@ body:has(dialog[open]) {
   }
   .topbar {
     flex-wrap: wrap;
-    gap: 0.38rem 1rem;
-    padding: 1rem 0 0.85rem;
+    gap: 0.1rem 0.6rem;
+    padding: 0.72rem 0 0.84rem;
   }
   .brand {
     gap: 0.55rem;
@@ -1197,8 +1261,8 @@ body:has(dialog[open]) {
     min-height: 45px;
   }
   .cover {
-    align-items: flex-end;
-    min-height: clamp(136px, 35vw, 190px);
+    align-items: center;
+    min-height: 7rem;
     border-radius: 15px;
   }
   .cover::before {
@@ -1207,14 +1271,14 @@ body:has(dialog[open]) {
     background-position: 68% 45%;
   }
   .cover-copy {
-    padding: 1.3rem 0 1.25rem 1.26rem;
+    padding: 1rem 0 1rem 1.26rem;
     width: 63%;
   }
   .cover-copy h1 {
     font-size: clamp(1.25rem, 5vw, 1.7rem);
   }
   .cover-count {
-    margin-top: 1rem;
+    margin-top: 0.6rem;
     gap: 0.66rem;
   }
   .cover-count span {
@@ -1229,8 +1293,9 @@ body:has(dialog[open]) {
   }
   .datebar {
     gap: 0.1rem 0.36rem;
-    margin-bottom: 0.77rem;
-    padding: 0.42rem 0;
+    margin-bottom: 0.14rem;
+    border: none;
+    padding: 0.48rem 0;
   }
   .storage {
     font-size: 0.68rem;
@@ -1307,15 +1372,6 @@ body:has(dialog[open]) {
     min-width: 1.09rem;
     font-size: 0.72rem;
   }
-  .find-animals {
-    grid-template-columns: minmax(0, 1fr) minmax(6.7rem, max-content);
-    gap: 0.5rem;
-  }
-  .find-animals select {
-    padding-left: 0.55rem;
-    padding-right: 1.6rem;
-    font-size: 0.92rem;
-  }
   .search input {
     padding-left: 2.22rem;
     padding-right: 0.36rem;
@@ -1326,31 +1382,6 @@ body:has(dialog[open]) {
   }
   .search svg {
     left: 0.65rem;
-  }
-  .animal-row {
-    grid-template-columns: 68px 1fr auto;
-    column-gap: 0.74rem;
-    padding: 0.8rem 0 0.45rem;
-  }
-  .animal-copy h3 {
-    font-size: 1rem;
-  }
-  .animal-row > .portrait {
-    align-self: start;
-  }
-  .animal-row > .seen {
-    min-width: 4.6rem;
-    padding-inline: 0.55rem;
-    font-size: 0.8rem;
-  }
-  .animal-row .animal-actions {
-    gap: 0.1rem 0.7rem;
-    margin: 0.1rem 0 0 -0.15rem;
-  }
-  .animal-actions button {
-    font-size: 0.77rem;
-    padding-inline: 0.15rem;
-    gap: 0.28rem;
   }
   .history-row .portrait-group .portrait:nth-child(3) {
     display: none;
@@ -1375,13 +1406,6 @@ body:has(dialog[open]) {
     justify-content: flex-start;
     padding-left: 0.5rem;
   }
-  .animal-row {
-    grid-template-columns: 54px 1fr auto;
-    column-gap: 0.61rem;
-  }
-  .animal-row .animal-actions {
-    gap: 0.25rem;
-  }
   .cover-copy {
     padding-left: 0.74rem;
   }
@@ -1390,6 +1414,53 @@ body:has(dialog[open]) {
   }
   .history-row .portrait-group {
     display: none;
+  }
+}
+@container (width < 30rem) {
+  .animal-row {
+    grid-template-columns: 52px minmax(0, 1fr) 46px 78px 44px;
+    padding-block: 0.8125rem;
+    margin-right: max(-0.55rem, -9px);
+    column-gap: 0;
+  }
+  .animal-copy {
+    padding: 0 0.1rem 0 0.5rem;
+  }
+  .animal-copy h3 {
+    font-size: 0.94rem;
+    line-height: 1.4;
+  }
+  .animal-copy .muted {
+    font-size: 0.76rem;
+  }
+  .animal-row .row-note {
+    font-size: 0.8rem;
+    margin-right: 2px;
+  }
+  .animal-row .seen {
+    min-width: 0;
+    padding-inline: 0.25rem;
+    gap: 0.28rem;
+    font-size: 0.81rem;
+  }
+  .animal-row .seen svg {
+    width: 16px;
+  }
+  .animal-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    padding-right: 0.7rem;
+  }
+  .animal-actions button {
+    padding-inline: 0.4rem;
+  }
+}
+@container (width < 20rem) {
+  .animal-row {
+    grid-template-columns: 44px minmax(0, 1fr) 46px 70px 44px;
+  }
+  .animal-copy {
+    padding-left: 0.4rem;
   }
 }
 @container (width < 17rem) {
@@ -1403,18 +1474,24 @@ body:has(dialog[open]) {
     grid-template-columns: minmax(0, 1fr);
   }
   .animal-row {
-    grid-template-columns: 54px minmax(0, 1fr);
-    row-gap: 0.45rem;
+    grid-template-columns: 48px minmax(0, 1fr) 44px;
+    row-gap: 6px;
+    margin-right: 0;
   }
-  .animal-row > .portrait {
-    grid-row: auto;
-    align-self: start;
+  .animal-row > .row-note {
+    grid-column: 1;
+    grid-row: 2;
   }
-  .animal-row > .seen,
-  .animal-actions {
-    grid-column: 1 / -1;
+  .animal-row > .seen {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .animal-row > .show-marks {
+    grid-column: 3;
+    grid-row: 2;
   }
 }
+
 @container (width < 15rem) {
   .notepad,
   .share-form-card {

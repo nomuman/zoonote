@@ -167,7 +167,7 @@ export default function Home() {
         </nav>
         <button
           type="button"
-          className="primary top-note"
+          className={writing || hasDraft ? "primary top-note" : "top-note quiet-note"}
           onClick={() => (writing ? returnToList() : compose())}
           disabled={loading}
         >
