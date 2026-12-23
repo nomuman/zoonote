@@ -28,11 +28,22 @@ type Props = {
   date: string;
   today: string;
   disabled: boolean;
+  selectedName?: string;
   save: (journal: Journal, message: string) => void;
   note: (animal: Animal) => void;
 };
 
-export function Observations({ journal, animals, sightings, date, today, disabled, save, note }: Props) {
+export function Observations({
+  journal,
+  animals,
+  sightings,
+  date,
+  today,
+  disabled,
+  selectedName,
+  save,
+  note,
+}: Props) {
   const emptyReset = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
@@ -235,7 +246,8 @@ export function Observations({ journal, animals, sightings, date, today, disable
           const plan = plans.has(id);
           return (
             <article
-              className="animal-row"
+              className={selectedName === name ? "animal-row selected" : "animal-row"}
+              aria-current={selectedName === name ? "true" : undefined}
               key={id}
               onKeyDown={(event) => {
                 if (event.key === "Escape" && expanded === id) {

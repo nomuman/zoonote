@@ -62,16 +62,17 @@ export function Notes({ date, today, journal, notes, animals, draft, change, sav
     <aside className="notes-panel" id="notebook" aria-label="このブラウザの観察メモ">
       <form onSubmit={submit} className="notepad">
         <h2 id="memo-title">{selected.id ? "メモを編集" : "観察メモ"}</h2>
-        <p className="note-scope" id="memo-scope">
-          <Icon name="lock" size={15} />
-          このメモは共有しません
+        <p className="memo-target">
+          {selected.area}
+          {animals.find((animal) => animal.name === selected.area)?.area &&
+            "（" + animals.find((animal) => animal.name === selected.area)?.area + "）"}
         </p>
         {!date && disabled && notes.length > 0 && (
           <p className="muted">
             以前のメモは下の「編集」から直せます。新しく書くときは来園日を選んでください。
           </p>
         )}
-        <label htmlFor="memo-area">動物・エリア</label>
+        <label htmlFor="memo-area">メモの対象を変える</label>
         <div className="area-picker">
           <span aria-hidden="true">{selected.area}</span>
           <select
@@ -107,10 +108,14 @@ export function Notes({ date, today, journal, notes, animals, draft, change, sav
           <Icon name={selected.id ? "check" : "plus"} />
           {selected.id ? "変更を保存" : "メモを残す"}
         </button>
+        <p className="note-scope" id="memo-scope">
+          <Icon name="lock" size={15} />
+          この端末のブラウザにだけ保存され、共有しません
+        </p>
         {draft && (draft.id !== 0 || !!draft.text) && (
           <button
             type="button"
-            className="plain"
+            className="plain discard-button"
             onClick={() => {
               const original = notes.find((note) => note.id === selected.id);
               const edited = original

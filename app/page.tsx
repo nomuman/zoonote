@@ -211,6 +211,11 @@ export default function Home() {
                 }}
               />
             </label>
+            {date && (
+              <span className="visit-summary">
+                {visitLabel(date)}・見た {current.sightings.length} / {animals.length}
+              </span>
+            )}
             {!isToday && (
               <button type="button" className="plain" onClick={() => chooseDate(today)}>
                 今日に戻る
@@ -246,6 +251,7 @@ export default function Home() {
               date={date}
               today={today}
               disabled={loading || !date}
+              selectedName={draft?.area}
               note={compose}
               save={save}
             />
