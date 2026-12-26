@@ -225,6 +225,21 @@ test("an animal's own note outranks a mention, including English names and areas
   }
 });
 
+test("a shared area does not outweigh the animal's name or English name", () => {
+  const date = "2025-01-12";
+  const animals = [...initialAnimals, { id: 20, name: "リス", area: "アジアの森", reading: "Squirrel" }];
+  const panda = { id: 10, date, area: "レッサーパンダ", time: "10:04", text: "丸太で眠る" };
+  const squirrel = {
+    id: 11, date, area: "リス", time: "10:30", text: "レッサーパンダ (red panda) のように丸太であくび",
+  };
+  const days = visitHistory(putNote(putNote(emptyJournal(), panda), squirrel));
+  const find = (query) => searchVisits(days, animals, query)[0]?.excerpt;
+  assert.deepEqual(find("森 れっさー 丸太"), panda);
+  assert.deepEqual(find("丸太 ＲＥＤ panda アジアの森"), panda);
+  assert.deepEqual(find("森 丸太"), squirrel);
+  assert.deepEqual(find("森 れっさー あくび"), squirrel);
+});
+
 test("visit search retains sighting-only days and can find undated notes by their old title", () => {
   const book = toggleMark(emptyJournal(), "2025-01-18", 1, "seen", "12:00");
   const note = { id: 10, date: "", area: "池", title: "朝の散歩", time: "", text: "水浴び" };

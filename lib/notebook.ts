@@ -308,11 +308,14 @@ export function searchVisits(days: ReturnType<typeof visitHistory>, animals: Ani
   const terms = normalized(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return days.map((day) => ({ ...day, excerpt: day.notes[0] }));
   const names = new Map<number, string>();
-  const subjects = new Map<string, string>();
+  const subjects = new Map<string, { name: string; text: string }>();
   for (const animal of animals) {
     const text = animalSearchText(animal);
     names.set(animal.id, text);
-    subjects.set(normalized(animal.name), text);
+    subjects.set(normalized(animal.name), {
+      name: normalized([animal.name, animal.reading].join(" ")),
+      text,
+    });
   }
   return days.flatMap((day) => {
     const words = terms.filter((term) => !day.date.includes(term));
@@ -321,15 +324,17 @@ export function searchVisits(days: ReturnType<typeof visitHistory>, animals: Ani
     const remaining = words.filter((term) => !seen.includes(term));
     const notes = day.notes.map((note) => {
       const area = normalized(note.area);
-      const animal = subjects.get(area) ?? "";
-      const text = (animal || area) + " " + normalized([note.title, note.text].join(" "));
+      const animal = subjects.get(area);
+      const text = (animal?.text ?? area) + " " + normalized([note.title, note.text].join(" "));
       return { note, animal, text };
     });
     if (!remaining.every((term) => notes.some(({ text }) => text.includes(term)))) return [];
 
-    // 全語がそろうメモのうち、本文で触れただけの動物よりメモの対象を優先する。
+    // 全語がそろうメモは、動物名・英名、エリア、本文の順に優先する。同順位なら新しい方を開く。
     const matches = notes.filter(({ text }) => words.every((term) => text.includes(term)));
-    const subject = matches.find(({ animal }) => words.some((term) => animal.includes(term)));
+    const subject =
+      matches.find(({ animal }) => words.some((term) => animal?.name.includes(term))) ??
+      matches.find(({ animal }) => words.some((term) => animal?.text.includes(term)));
     const first = remaining[0] ?? words[0];
     const match = subject ?? matches[0] ?? notes.find(({ text }) => text.includes(first));
     return [{ ...day, excerpt: match?.note ?? day.notes[0] }];
