@@ -546,3 +546,12 @@ test("memory pairs compare distinct days and skip mentions, repeats, and undated
   assert.deepEqual(pairs(book), [{ animal: "レッサーパンダ", first, last }]);
   assert.deepEqual(pairs({ ...book, notes: book.notes.slice(0, 3) }), []);
 });
+
+test("an extra note repeating yesterday does not hide a distinct memory on the same day", () => {
+  const animal = "レッサーパンダ";
+  const first = { id: 21, date: "2025-01-01", area: animal, time: "10:00", text: "寝てる" };
+  const last = { ...first, id: 22, date: "2025-01-02", text: "木に登った" };
+  const repeat = { ...last, id: 23, time: "10:30", text: "寝てる" };
+  const journal = [first, last, repeat].reduce(putNote, emptyJournal());
+  assert.deepEqual(memoryPairs(visitHistory(journal), initialAnimals), [{ animal, first, last }]);
+});

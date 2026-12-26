@@ -398,6 +398,7 @@ export function clearJournal(
 // visitHistory yields newest dates first. Use one saved note per day and species.
 export function memoryPairs(days: ReturnType<typeof visitHistory>, animals: Animal[]) {
   const known = new Set(animals.map((animal) => animal.name));
+  const alternative = new Map<string, Note>();
   const pairs = new Map<string, { animal: string; first: Note; last: Note }>();
   for (const day of days) {
     if (!day.date) continue;
@@ -406,7 +407,19 @@ export function memoryPairs(days: ReturnType<typeof visitHistory>, animals: Anim
       if (!known.has(animal) || animal === "来園メモ" || !note.text.trim()) continue;
       const pair = pairs.get(animal);
       if (!pair) pairs.set(animal, { animal, first: note, last: note });
-      else if (pair.first.date !== day.date && note.text.trim() !== pair.last.text.trim()) pair.first = note;
+      else if (day.date === pair.last.date) {
+        if (!alternative.has(animal) && note.text.trim() !== pair.last.text.trim()) {
+          alternative.set(animal, note);
+        }
+      } else if (day.date !== pair.first.date) {
+        const other = alternative.get(animal);
+        if (note.text.trim() !== pair.last.text.trim()) pair.first = note;
+        else if (other && pair.first === pair.last) {
+          // A later note repeated an old observation. Keep the distinct one from that visit.
+          pair.last = other;
+          pair.first = note;
+        }
+      }
     }
   }
   return [...pairs.values()].filter(({ first, last }) => first.date !== last.date);

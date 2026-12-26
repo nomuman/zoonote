@@ -41,6 +41,7 @@ function MemoryPair({
   pairs: ReturnType<typeof memoryPairs>;
   openDay: (date: string, noteId?: number) => void;
 }) {
+  const [english, setEnglish] = useState(false);
   const [index, setIndex] = useState(0);
   const [guess, setGuess] = useState<string>();
   const { animal, first, last } = pairs[index % pairs.length];
@@ -48,9 +49,16 @@ function MemoryPair({
   const notes = first.text.localeCompare(last.text, "ja") < 0 ? [first, last] : [last, first];
   return (
     <details className="memory-pair">
-      <summary>日付を隠して、ふたつのメモを読み比べる</summary>
+      <summary>{english ? "Two memories, dates hidden" : "日付を隠して、ふたつのメモを読み比べる"}</summary>
+      <button className="plain" onClick={() => setEnglish(!english)}>
+        {english ? "日本語" : "English"}
+      </button>
       <p aria-live="polite">
-        <strong>{animal}</strong>　{!guess ? "先に書いたのはどっち？" :
+        <strong>{animal}</strong>　{english ? (
+          !guess ? "Which did you write first?" :
+          guess === first.date ? "Yes! Open a date to revisit it." :
+          "The other one came first. Open either date to revisit it."
+        ) : !guess ? "先に書いたのはどっち？" :
           guess === first.date ? "その通り。先に書いた日の記録も開けます。" :
           "もう一方が先でした。日付を押すとその日の記録が開きます。"}
       </p>
@@ -60,7 +68,7 @@ function MemoryPair({
           className="memory-note"
           onClick={() => guess ? openDay(note.date, note.id) : setGuess(note.date)}
         >
-          {guess && <strong>{visitLabel(note.date)}　›</strong>}
+          {guess && <strong>{english ? note.date : visitLabel(note.date)}　›</strong>}
           <span>{note.text}</span>
         </button>
       ))}
@@ -72,7 +80,7 @@ function MemoryPair({
             setGuess(undefined);
           }}
         >
-          ほかの動物へ
+          {english ? "Another animal" : "ほかの動物へ"}
         </button>
       )}
     </details>

@@ -754,6 +754,9 @@ test("guess the earlier visit, reveal dates and return to the exact note without
   await click("履歴");
   const pair = page.locator(".memory-pair");
   await pair.locator("summary").click();
+  await pair.getByRole("button", { name: "English" }).click();
+  assert.match(await pair.innerText(), /Which did you write first/);
+  await pair.getByRole("button", { name: "日本語" }).click();
   assert.doesNotMatch(await pair.innerText(), /2024|2025/);
   await pair.getByRole("button", { name: "丸太にしっぽ" }).press("Enter");
   assert.match(await pair.innerText(), /2024年3月1日/);
