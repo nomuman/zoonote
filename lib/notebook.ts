@@ -304,6 +304,51 @@ export function matchingAnimal(animal: Animal, query: string) {
     .every((term) => text.includes(term));
 }
 
+export function searchVisits(days: ReturnType<typeof visitHistory>, animals: Animal[], query: string) {
+  const terms = [...new Set(normalized(query).split(/\s+/).filter(Boolean))];
+  if (!terms.length) return days.map((day) => ({ ...day, excerpt: day.notes[0] }));
+  const names = new Map<number, string>();
+  const subjects = new Map<string, { name: string; text: string }>();
+  for (const animal of animals) {
+    const text = animalSearchText(animal);
+    names.set(animal.id, text);
+    subjects.set(normalized(animal.name), {
+      name: normalized([animal.name, animal.reading].join(" ")),
+      text,
+    });
+  }
+  return days.flatMap((day) => {
+    const words = terms.filter((term) => !day.date.includes(term));
+    if (!words.length) return [{ ...day, excerpt: day.notes[0] }];
+    const seen = day.sightings.map(({ id }) => names.get(id)).join(" ");
+    const remaining = words.filter((term) => !seen.includes(term));
+    const notes = day.notes.map((note) => {
+      const area = normalized(note.area);
+      const animal = subjects.get(area);
+      const text = (animal?.text ?? area) + " " + normalized([note.title, note.text].join(" "));
+      return { note, animal, text };
+    });
+    if (!remaining.every((term) => notes.some(({ text }) => text.includes(term)))) return [];
+
+    // 全語がそろうメモは動物名・英名で一致した語数を優先し、エリアだけの一致は本文より上に置く。
+    // 同順位なら、先に見つけた新しいメモを開く。
+    let best: (typeof notes)[number] | undefined;
+    let bestRank = -1;
+    for (const row of notes) {
+      if (!words.every((term) => row.text.includes(term))) continue;
+      const nameHits = words.filter((term) => row.animal?.name.includes(term)).length;
+      const rank = words.some((term) => row.animal?.text.includes(term)) ? 1 + nameHits : 0;
+      if (rank > bestRank) {
+        best = row;
+        bestRank = rank;
+      }
+    }
+    const first = remaining[0] ?? words[0];
+    const match = best ?? notes.find(({ text }) => text.includes(first));
+    return [{ ...day, excerpt: match?.note ?? day.notes[0] }];
+  });
+}
+
 function availableName(journal: Journal, standard: Animal[], name: string, except?: number) {
   return (
     name.length > 0 &&

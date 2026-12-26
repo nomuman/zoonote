@@ -1,5 +1,6 @@
 import { protectBackup, readBackupFile, maxFileBytes } from "../lib/protected-backup.ts";
 import { applyBackup, backupText, previewBackup } from "../lib/backup.ts";
+import { initialAnimals } from "../lib/animals.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -14,6 +15,8 @@ import {
   writeJournal,
   emptyJournal,
   visitFor,
+  visitHistory,
+  searchVisits,
   recordedDates,
   toggleMark,
 } from "../lib/notebook.ts";
@@ -185,6 +188,78 @@ test("an animal the visitor adds can be found by kana or name, even after return
   const edited = renameAnimal(openJournal(db).journal, original, book.species[0].id, "コアラ", "森");
   assert.equal(edited.species[0].area, "森");
   assert.equal(edited.species[0].id, book.species[0].id);
+});
+
+test("visit results open the note matching both the animal and the observation", () => {
+  const date = "2025-01-12";
+  const animals = [{ id: 1, name: "レッサーパンダ", area: "森" }];
+  const book = toggleMark(emptyJournal(), date, 1, "seen", "10:03");
+  const panda = { id: 10, date, area: "レッサーパンダ", time: "10:04", text: "丸太で眠る" };
+  const lion = { id: 11, date, area: "ライオン", time: "10:30", text: "丸太の横であくび" };
+  const days = visitHistory(putNote(putNote(book, panda), lion));
+  const find = (query) => searchVisits(days, animals, query)[0]?.excerpt;
+  assert.deepEqual(find("れっさー　丸太"), panda);
+  assert.deepEqual(find("丸太 ﾚｯｻｰ"), panda);
+  assert.deepEqual(find("2025-01-12 れっさー"), panda);
+  assert.deepEqual(find("2025-01-12"), lion);
+  assert.deepEqual(find("森 眠る"), panda);
+  assert.deepEqual(find("あくび 眠る"), lion);
+  assert.deepEqual(find(""), lion);
+  assert.equal(searchVisits(days, animals, "れっさー 竹").length, 0);
+  assert.deepEqual(days[0].notes, [lion, panda]);
+});
+
+test("an animal's own note outranks a mention, including English names and areas", () => {
+  const date = "2025-01-12";
+  const panda = { id: 10, date, area: "レッサーパンダ", time: "10:04", text: "丸太で眠る" };
+  const book = putNote(toggleMark(emptyJournal(), date, 1, "seen", "10:03"), panda);
+  for (const text of ["丸太であくび", "レッサーパンダのように丸太であくび"]) {
+    const lion = { id: 11, date, area: "ライオン", time: "10:30", text };
+    const days = visitHistory(putNote(book, lion));
+    const find = (query) => searchVisits(days, initialAnimals, query)[0]?.excerpt;
+    for (const query of ["れっさー 丸太", "Red panda 丸太", "アジアの森 丸太"]) {
+      assert.deepEqual(find(query), panda, query);
+    }
+    assert.deepEqual(find("れっさー あくび"), lion);
+    assert.deepEqual(find("丸太"), lion);
+  }
+});
+
+test("a shared area does not outweigh the animal's name or English name", () => {
+  const date = "2025-01-12";
+  const animals = [...initialAnimals, { id: 20, name: "リス", area: "アジアの森", reading: "Squirrel" }];
+  const panda = { id: 10, date, area: "レッサーパンダ", time: "10:04", text: "丸太で眠る" };
+  const squirrel = {
+    id: 11, date, area: "リス", time: "10:30", text: "レッサーパンダ (red panda) のように丸太であくび",
+  };
+  const days = visitHistory(putNote(putNote(emptyJournal(), panda), squirrel));
+  const find = (query) => searchVisits(days, animals, query)[0]?.excerpt;
+  assert.deepEqual(find("森 れっさー 丸太"), panda);
+  assert.deepEqual(find("丸太 ＲＥＤ panda アジアの森"), panda);
+  assert.deepEqual(find("森 丸太"), squirrel);
+  assert.deepEqual(find("森 れっさー あくび"), squirrel);
+});
+
+test("a full animal name outranks a partial match even if a query word is repeated", () => {
+  const date = "2025-01-12";
+  const animals = [...initialAnimals, { id: 20, name: "Giant panda", area: "アジアの森" }];
+  const red = { id: 10, date, area: "レッサーパンダ", time: "10:04", text: "丸太で眠る" };
+  const giant = { id: 11, date, area: "Giant panda", time: "10:30", text: "Red panda と同じ丸太で眠る" };
+  const days = visitHistory(putNote(putNote(emptyJournal(), red), giant));
+  const find = (query) => searchVisits(days, animals, query)[0]?.excerpt;
+  assert.deepEqual(find("Red panda 丸太"), red);
+  assert.deepEqual(find("丸太 PＡNDA red panda"), red);
+  assert.deepEqual(find("panda 丸太"), giant);
+});
+
+test("visit search retains sighting-only days and can find undated notes by their old title", () => {
+  const book = toggleMark(emptyJournal(), "2025-01-18", 1, "seen", "12:00");
+  const note = { id: 10, date: "", area: "池", title: "朝の散歩", time: "", text: "水浴び" };
+  const days = visitHistory(putNote(book, note));
+  const animals = [{ id: 1, name: "アミメキリン", area: "サバンナ" }];
+  assert.deepEqual(searchVisits(days, animals, "ｷﾘﾝ"), [{ ...days[0], excerpt: undefined }]);
+  assert.deepEqual(searchVisits(days, animals, "散歩 水浴び")[0].excerpt, note);
+  assert.equal(searchVisits(days, animals, "キリン 水浴び").length, 0);
 });
 
 test("explicit clear removes only journal data and refuses to erase a newer visit", () => {

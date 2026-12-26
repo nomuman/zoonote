@@ -1,8 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import {
-  animalSearchText,
   journalText,
-  normalized,
+  searchVisits,
   visitHistory,
   type Animal,
   type Journal,
@@ -52,20 +51,7 @@ export function History({
   const search = useRef<HTMLInputElement>(null);
   const [limit, setLimit] = useState(30);
   const days = useMemo(() => visitHistory(journal), [journal]);
-  const visits = useMemo(() => {
-    const terms = normalized(query).split(/\s+/).filter(Boolean);
-    if (!terms.length) return days.map((day) => ({ ...day, excerpt: day.notes[0] }));
-    const names = new Map(animals.map((animal) => [animal.id, animalSearchText(animal)]));
-    return days.flatMap((day) => {
-      const seen = [day.date, ...day.sightings.map(({ id }) => names.get(id))].join(" ");
-      const remaining = terms.filter((term) => !seen.includes(term));
-      if (!remaining.length) return [{ ...day, excerpt: day.notes[0] }];
-      const notes = day.notes.map((note) => normalized(note.area + " " + note.text));
-      if (!remaining.every((term) => notes.some((text) => text.includes(term)))) return [];
-      const first = notes.findIndex((text) => text.includes(remaining[0]));
-      return [{ ...day, excerpt: day.notes[first] }];
-    });
-  }, [animals, days, query]);
+  const visits = useMemo(() => searchVisits(days, animals, query), [animals, days, query]);
   function filterDays(value: string) {
     setQuery(value);
     setLimit(30);
