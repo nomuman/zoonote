@@ -1556,3 +1556,28 @@ body:has(dialog[open]) {
     transform: none;
   }
 }
+.memory-pair {
+  padding: 0.3rem 0.9rem;
+  margin-bottom: 0.85rem;
+  border-radius: 0.9rem;
+  background: var(--leaf);
+}
+.memory-pair summary {
+  padding-block: 0.7rem;
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--forest);
+}
+.memory-note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  margin-bottom: 0.65rem;
+  padding: 0.85rem;
+  background: var(--card);
+  text-align: left;
+}
+.memory-note span {
+  white-space: pre-wrap;
+  font: 500 1.07rem/1.65 var(--serif);
+}

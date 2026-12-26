@@ -394,3 +394,20 @@ export function clearJournal(
     return { ...session, status: "unavailable" };
   }
 }
+
+// visitHistory yields newest dates first. Use one saved note per day and species.
+export function memoryPairs(days: ReturnType<typeof visitHistory>, animals: Animal[]) {
+  const known = new Set(animals.map((animal) => animal.name));
+  const pairs = new Map<string, { animal: string; first: Note; last: Note }>();
+  for (const day of days) {
+    if (!day.date) continue;
+    for (const note of day.notes) {
+      const animal = note.area;
+      if (!known.has(animal) || animal === "来園メモ" || !note.text.trim()) continue;
+      const pair = pairs.get(animal);
+      if (!pair) pairs.set(animal, { animal, first: note, last: note });
+      else if (pair.first.date !== day.date && note.text.trim() !== pair.last.text.trim()) pair.first = note;
+    }
+  }
+  return [...pairs.values()].filter(({ first, last }) => first.date !== last.date);
+}

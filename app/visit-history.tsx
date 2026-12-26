@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import {
   journalText,
+  memoryPairs,
   searchVisits,
   visitHistory,
   type Animal,
@@ -33,6 +34,51 @@ export function visitLabel(date: string) {
   });
 }
 
+function MemoryPair({
+  pairs,
+  openDay,
+}: {
+  pairs: ReturnType<typeof memoryPairs>;
+  openDay: (date: string, noteId?: number) => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const [guess, setGuess] = useState<string>();
+  const { animal, first, last } = pairs[index % pairs.length];
+  // Keep the order stable during the round without putting dates in the question.
+  const notes = first.text.localeCompare(last.text, "ja") < 0 ? [first, last] : [last, first];
+  return (
+    <details className="memory-pair">
+      <summary>日付を隠して、ふたつのメモを読み比べる</summary>
+      <p aria-live="polite">
+        <strong>{animal}</strong>　{!guess ? "先に書いたのはどっち？" :
+          guess === first.date ? "その通り。先に書いた日の記録も開けます。" :
+          "もう一方が先でした。日付を押すとその日の記録が開きます。"}
+      </p>
+      {notes.map((note) => (
+        <button
+          key={note.date}
+          className="memory-note"
+          onClick={() => guess ? openDay(note.date, note.id) : setGuess(note.date)}
+        >
+          {guess && <strong>{visitLabel(note.date)}　›</strong>}
+          <span>{note.text}</span>
+        </button>
+      ))}
+      {pairs.length > 1 && (
+        <button
+          className="plain"
+          onClick={() => {
+            setIndex((index + 1) % pairs.length);
+            setGuess(undefined);
+          }}
+        >
+          ほかの動物へ
+        </button>
+      )}
+    </details>
+  );
+}
+
 export function History({
   journal,
   animals,
@@ -51,6 +97,7 @@ export function History({
   const search = useRef<HTMLInputElement>(null);
   const [limit, setLimit] = useState(30);
   const days = useMemo(() => visitHistory(journal), [journal]);
+  const pairs = useMemo(() => memoryPairs(days, animals), [days, animals]);
   const visits = useMemo(() => searchVisits(days, animals, query), [animals, days, query]);
   function filterDays(value: string) {
     setQuery(value);
@@ -103,6 +150,13 @@ export function History({
             </div>
           )}
         </>
+      )}
+      {!query && pairs.length > 0 && (
+        <MemoryPair
+          key={JSON.stringify(pairs.map(({ animal, first, last }) => [animal, first.date, last.date]))}
+          pairs={pairs}
+          openDay={openDay}
+        />
       )}
       {visits.slice(0, limit).map(({ date, sightings, notes, excerpt }) => (
         <button

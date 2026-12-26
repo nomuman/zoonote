@@ -9,6 +9,7 @@ import {
   journalText,
   addAnimal,
   matchingAnimal,
+  memoryPairs,
   renameAnimal,
   clearJournal,
   openJournal,
@@ -525,4 +526,23 @@ test("invalid or incomplete transfers never produce an import preview", async ()
   const combined = passphrase + "が";
   const protectedFile = await protectBackup(raw, combined.normalize("NFD"));
   assert.equal(await readBackupFile(protectedFile, combined), raw);
+});
+
+test("memory pairs compare distinct days and skip mentions, repeats, and undated notes", () => {
+  const row = (id, date, text, area = "レッサーパンダ") => ({ id, date, text, area, time: "" });
+  const first = row(1, "2024-03-01", "しっぽで顔を隠す");
+  const last = row(1, "2025-05-14", "丸太からしっぽが垂れていた");
+  const book = {
+    ...emptyJournal(),
+    notes: [
+      last, row(2, last.date, "同じ日"), row(3, "", "日付不明"),
+      row(4, "2025-03-04", "中間"), first,
+      row(5, "2025-01-01", "レッサーパンダ", "来園メモ"),
+      row(6, "2025-01-02", "レッサーパンダに会う", "来園メモ"),
+      row(7, "2025-01-02", "同じ", "ライオン"), row(8, "2025-05-20", "同じ", "ライオン"),
+    ],
+  };
+  const pairs = (j) => memoryPairs(visitHistory(j), initialAnimals);
+  assert.deepEqual(pairs(book), [{ animal: "レッサーパンダ", first, last }]);
+  assert.deepEqual(pairs({ ...book, notes: book.notes.slice(0, 3) }), []);
 });

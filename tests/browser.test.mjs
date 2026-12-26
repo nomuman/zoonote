@@ -739,3 +739,26 @@ test("a row keeps its note and sighting visible while secondary actions collapse
   await more.click();
   assert.equal(await plan.getAttribute("aria-pressed"), "true");
 });
+
+test("guess the earlier visit, reveal dates and return to the exact note without writing data", async (t) => {
+  const { page, click, open, date } = await notebook(t);
+  await open();
+  for (const [day, note] of [["2024-03-01", "しっぽで顔を隠す"], ["2025-05-14", "丸太にしっぽ"]]) {
+    await date.fill(day);
+    await click("レッサーパンダのメモを書く");
+    await page.fill("#memo-text", note);
+    await click("メモを残す");
+  }
+  const saved = () => page.evaluate(() => localStorage.getItem("zoonote-journal-v2"));
+  const before = await saved();
+  await click("履歴");
+  const pair = page.locator(".memory-pair");
+  await pair.locator("summary").click();
+  assert.doesNotMatch(await pair.innerText(), /2024|2025/);
+  await pair.getByRole("button", { name: "丸太にしっぽ" }).press("Enter");
+  assert.match(await pair.innerText(), /2024年3月1日/);
+  assert.match(await pair.innerText(), /2025年5月14日/);
+  assert.equal(await saved(), before);
+  await pair.getByRole("button", { name: /2024年/ }).click();
+  await page.locator(".timeline-item:focus").filter({ hasText: "しっぽで顔を隠す" }).waitFor();
+});
