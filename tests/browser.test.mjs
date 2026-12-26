@@ -65,6 +65,17 @@ test("the visit date and animal search fit on a narrow screen with large text", 
   const { page, open, date, click } = await notebook(t);
   await page.setViewportSize({ width: 320, height: 568 });
   await open();
+  const fonts = await page.evaluate(async () => {
+    const loaded = await Promise.all(
+      [400, 700].map((weight) => document.fonts.load(weight + ' 16px "LINE Seed JP"', "日本語 ABC 123")),
+    );
+    const nodes = document.querySelectorAll("body, button, input, textarea, select, pre, code");
+    return {
+      weights: loaded.map((faces) => faces.some((face) => face.status === "loaded")),
+      families: [...new Set(Array.from(nodes, (node) => getComputedStyle(node).fontFamily.replace(/["']/g, "")))],
+    };
+  });
+  assert.deepEqual(fonts, { weights: [true, true], families: ["LINE Seed JP"] });
   const label = page.locator(".date-field");
   assert.ok((await label.boundingBox()).height <= (await date.boundingBox()).height + 1);
   await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
