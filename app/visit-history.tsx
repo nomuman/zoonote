@@ -3,6 +3,7 @@ import {
   journalText,
   memoryPairs,
   midwayMemory,
+  normalized,
   searchVisits,
   visitHistory,
   type Animal,
@@ -126,9 +127,9 @@ export function History({
   const pairs = useMemo(() => memoryPairs(days, animals), [days, animals]);
   const firstMemory = useMemo(() => {
     if (pairs.length) return;
-    const names = new Set(animals.map(({ name }) => name));
+    const names = new Set(animals.map(({ name }) => normalized(name)));
     return days.find((day) => day.date && day.notes.some((note) =>
-      note.area !== "来園メモ" && names.has(note.area) && note.text.trim()
+      normalized(note.area) !== "来園メモ" && names.has(normalized(note.area)) && note.text.trim()
     ));
   }, [days, pairs, animals]);
   const visits = useMemo(() => searchVisits(days, animals, query), [animals, days, query]);

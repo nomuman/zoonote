@@ -397,14 +397,15 @@ export function clearJournal(
 
 // visitHistory yields newest dates first. Use one saved note per day and species.
 export function memoryPairs(days: ReturnType<typeof visitHistory>, animals: Animal[]) {
-  const known = new Set(animals.map((animal) => animal.name));
+  const known = new Map(animals.map(({ name }) => [normalized(name), name]));
   const alternative = new Map<string, Note>();
   const pairs = new Map<string, { animal: string; first: Note; last: Note }>();
   for (const day of days) {
     if (!day.date) continue;
     for (const note of day.notes) {
-      const animal = note.area;
-      if (!known.has(animal) || animal === "来園メモ" || !note.text.trim()) continue;
+      const key = normalized(note.area);
+      const animal = known.get(key);
+      if (!animal || key === "来園メモ" || !note.text.trim()) continue;
       const pair = pairs.get(animal);
       if (!pair) pairs.set(animal, { animal, first: note, last: note });
       else if (day.date === pair.last.date) {
@@ -430,6 +431,7 @@ export function midwayMemory(
   { animal, first, last }: ReturnType<typeof memoryPairs>[number],
 ) {
   const midpoint = (Date.parse(first.date) + Date.parse(last.date)) / 2;
+  const name = normalized(animal);
   const skip = new Set(["", first.text.trim(), last.text.trim()]);
   let closest: Note | undefined;
   let distance = Infinity;
@@ -437,7 +439,9 @@ export function midwayMemory(
     if (day.date <= first.date || day.date >= last.date) continue;
     const gap = Math.abs(Date.parse(day.date) - midpoint);
     if (gap > distance || (gap === distance && closest && day.date > closest.date)) continue;
-    const note = day.notes.find((item) => item.area === animal && !skip.has(item.text.trim()));
+    const note = day.notes.find(
+      (item) => normalized(item.area) === name && !skip.has(item.text.trim()),
+    );
     if (note) {
       closest = note;
       distance = gap;

@@ -577,3 +577,23 @@ test("the midway memory picks the nearest distinct observation, breaking ties to
   assert.equal(find(after, before), before);
   assert.equal(find(after, before, middle), middle);
 });
+
+test("editing a species spelling keeps all three original memory links", () => {
+  const added = addAnimal(emptyJournal(), initialAnimals, "コアラ", "森");
+  const original = [
+    { id: 14, date: "2024-01-01", area: "コアラ", text: "寝る", time: "" },
+    { id: 32, date: "2024-01-03", area: "ｺｱﾗ", text: "歩く", time: "" },
+    { id: 29, date: "2024-01-05", area: "コアラ", text: "食べる", time: "" },
+  ];
+  const journal = { ...added, notes: original };
+  const renamed = renameAnimal(journal, initialAnimals, added.species[0].id, "こあら", "森");
+  const days = visitHistory(renamed);
+  const pairs = memoryPairs(days, [...initialAnimals, ...renamed.species]);
+  assert.equal(pairs.length, 1);
+  const pair = pairs[0];
+  assert.equal(pair.animal, "こあら");
+  assert.equal(pair.first, original[0]);
+  assert.equal(midwayMemory(days, pair), original[1]);
+  assert.equal(pair.last, original[2]);
+  assert.deepEqual(renamed.notes.map((note) => note.area), ["コアラ", "ｺｱﾗ", "コアラ"]);
+});
