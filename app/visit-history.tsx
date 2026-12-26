@@ -49,7 +49,7 @@ function MemoryPair({
   const notes = first.text.localeCompare(last.text, "ja") < 0 ? [first, last] : [last, first];
   return (
     <details className="memory-pair">
-      <summary>{english ? "Two memories, dates hidden" : "日付を隠して、ふたつのメモを読み比べる"}</summary>
+      <summary>{english ? "Two memories, dates hidden" : "日付を隠して読み比べる · Two memories"}</summary>
       <button className="plain" onClick={() => setEnglish(!english)}>
         {english ? "日本語" : "English"}
       </button>
@@ -106,6 +106,13 @@ export function History({
   const [limit, setLimit] = useState(30);
   const days = useMemo(() => visitHistory(journal), [journal]);
   const pairs = useMemo(() => memoryPairs(days, animals), [days, animals]);
+  const firstMemory = useMemo(() => {
+    if (pairs.length) return;
+    const names = new Set(animals.map(({ name }) => name));
+    return days.find((day) => day.date && day.notes.some((note) =>
+      note.area !== "来園メモ" && names.has(note.area) && note.text.trim()
+    ));
+  }, [days, pairs, animals]);
   const visits = useMemo(() => searchVisits(days, animals, query), [animals, days, query]);
   function filterDays(value: string) {
     setQuery(value);
@@ -158,6 +165,13 @@ export function History({
             </div>
           )}
         </>
+      )}
+      {!query && firstMemory && (
+        <details className="memory-pair">
+          <summary>次に同じ動物に会ったら · Next visit</summary>
+          <p>別の日に違うしぐさを一つ書くと、日付を隠してふたつのメモを読み比べられます。</p>
+          <p lang="en">Write a different note for the same animal on another day. Come back to 履歴 (History) to guess which memory came first.</p>
+        </details>
       )}
       {!query && pairs.length > 0 && (
         <MemoryPair

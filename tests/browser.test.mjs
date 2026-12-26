@@ -765,3 +765,15 @@ test("guess the earlier visit, reveal dates and return to the exact note without
   await pair.getByRole("button", { name: /2024年/ }).click();
   await page.locator(".timeline-item:focus").filter({ hasText: "しっぽで顔を隠す" }).waitFor();
 });
+
+test("the first memory invites a return without requiring another visit", async (t) => {
+  const { page, click, open } = await notebook(t);
+  await open();
+  await click("レッサーパンダのメモを書く");
+  await page.fill("#memo-text", "丸太で眠った");
+  await click("メモを残す");
+  await click("履歴");
+  await page.locator(".memory-pair summary").click();
+  assert.match(await page.locator(".memory-pair").innerText(), /same animal on another day/);
+  assert.equal(await page.locator(".memory-note").count(), 0);
+});

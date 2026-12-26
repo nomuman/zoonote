@@ -11,7 +11,7 @@
 3. 「履歴」で「れっさー　丸太」と検索すると、レッサーパンダの「丸太」のメモを優先して開けます。別々のメモに言葉が分かれていても、同じ日の記録なら見つかります。
 4. 同じ動物に別の日にも違うメモを残したら、履歴の「日付を隠して」を開きます。先に書いたと思う方を選ぶと日付が戻ります。もう一度押すと、その日のメモへ。答えは保存も送信もしません。
 
-**Which came first?** Write different notes for one species on two dates. In 履歴 (History), open 日付を隠して, choose the earlier memory, then tap either dated note to revisit that day.
+**Which came first?** Write different notes for one species on two dates. In 履歴 (History), open Two memories, select English, choose the earlier memory, then tap either dated note to revisit that day.
 
 
 各行の「…」で「お気に入り」と「次回見たい」をつけると、次の来園日にも引き継ぎます。「絞り込み」でエリアや印を選べます。
