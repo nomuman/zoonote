@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import {
   journalText,
   memoryPairs,
+  midwayMemory,
   searchVisits,
   visitHistory,
   type Animal,
@@ -35,20 +36,24 @@ export function visitLabel(date: string) {
 }
 
 function MemoryPair({
+  days,
   pairs,
   openDay,
 }: {
+  days: ReturnType<typeof visitHistory>;
   pairs: ReturnType<typeof memoryPairs>;
   openDay: (date: string, noteId?: number) => void;
 }) {
   const [english, setEnglish] = useState(false);
   const [index, setIndex] = useState(0);
   const [guess, setGuess] = useState<string>();
-  const { animal, first, last } = pairs[index % pairs.length];
+  const pair = pairs[index % pairs.length];
+  const { animal, first, last } = pair;
+  const middle = guess ? midwayMemory(days, pair) : undefined;
   // Keep the order stable during the round without putting dates in the question.
   const notes = first.text.localeCompare(last.text, "ja") < 0 ? [first, last] : [last, first];
   return (
-    <details className="memory-pair">
+    <details className="memory-pair" data-question={!guess}>
       <summary>{english ? "Two memories, dates hidden" : "日付を隠して読み比べる · Two memories"}</summary>
       <button className="plain" onClick={() => setEnglish(!english)}>
         {english ? "日本語" : "English"}
@@ -72,6 +77,19 @@ function MemoryPair({
           <span>{note.text}</span>
         </button>
       ))}
+      {middle && (
+        <button className="memory-note" onClick={() => openDay(middle.date, middle.id)}>
+          <strong>
+            {english ? "In between · " + middle.date : "そのあいだに　" + visitLabel(middle.date)}　›
+          </strong>
+          <span>{middle.text}</span>
+        </button>
+      )}
+      {guess && (
+        <button className="plain" onClick={() => setGuess(undefined)}>
+          {english ? "Hide dates again" : "もう一度日付を隠す"}
+        </button>
+      )}
       {pairs.length > 1 && (
         <button
           className="plain"
@@ -176,6 +194,7 @@ export function History({
       {!query && pairs.length > 0 && (
         <MemoryPair
           key={JSON.stringify(pairs.map(({ animal, first, last }) => [animal, first.date, last.date]))}
+          days={days}
           pairs={pairs}
           openDay={openDay}
         />

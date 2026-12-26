@@ -743,7 +743,7 @@ test("a row keeps its note and sighting visible while secondary actions collapse
 test("guess the earlier visit, reveal dates and return to the exact note without writing data", async (t) => {
   const { page, click, open, date } = await notebook(t);
   await open();
-  for (const [day, note] of [["2024-03-01", "しっぽで顔を隠す"], ["2025-05-14", "丸太にしっぽ"]]) {
+  for (const [day, note] of [["2024-03-01", "しっぽで顔を隠す"], ["2024-10-06", "毛づくろい"], ["2025-05-14", "丸太にしっぽ"]]) {
     await date.fill(day);
     await click("レッサーパンダのメモを書く");
     await page.fill("#memo-text", note);
@@ -757,12 +757,17 @@ test("guess the earlier visit, reveal dates and return to the exact note without
   await pair.getByRole("button", { name: "English" }).click();
   assert.match(await pair.innerText(), /Which did you write first/);
   await pair.getByRole("button", { name: "日本語" }).click();
-  assert.doesNotMatch(await pair.innerText(), /2024|2025/);
+  assert.doesNotMatch(await pair.innerText(), /2024|2025|毛づくろい/);
+  assert.equal(await page.locator(".history-row .excerpt:visible").count(), 0);
   await pair.getByRole("button", { name: "丸太にしっぽ" }).press("Enter");
   assert.match(await pair.innerText(), /2024年3月1日/);
   assert.match(await pair.innerText(), /2025年5月14日/);
+  assert.match(await pair.innerText(), /そのあいだに.*2024年10月6日/);
+  await pair.getByRole("button", { name: "もう一度日付を隠す" }).click();
+  assert.doesNotMatch(await pair.innerText(), /2024|2025|毛づくろい/);
+  await pair.getByRole("button", { name: "しっぽで顔を隠す" }).click();
   assert.equal(await saved(), before);
-  await pair.getByRole("button", { name: /2024年/ }).click();
+  await pair.getByRole("button", { name: /2024年3月1日/ }).click();
   await page.locator(".timeline-item:focus").filter({ hasText: "しっぽで顔を隠す" }).waitFor();
 });
 

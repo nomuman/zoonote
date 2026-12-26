@@ -10,6 +10,7 @@ import {
   addAnimal,
   matchingAnimal,
   memoryPairs,
+  midwayMemory,
   renameAnimal,
   clearJournal,
   openJournal,
@@ -554,4 +555,25 @@ test("an extra note repeating yesterday does not hide a distinct memory on the s
   const repeat = { ...last, id: 23, time: "10:30", text: "寝てる" };
   const journal = [first, last, repeat].reduce(putNote, emptyJournal());
   assert.deepEqual(memoryPairs(visitHistory(journal), initialAnimals), [{ animal, first, last }]);
+});
+
+test("the midway memory picks the nearest distinct observation, breaking ties toward the earlier date", () => {
+  const area = "レッサーパンダ";
+  const note = (id, date, text, animal = area) => ({ id, date, text, area: animal, time: "" });
+  const first = note(1, "2024-02-27", "眠る");
+  const last = note(2, "2024-03-02", "立つ");
+  const middle = note(3, "2024-02-29", "あくび");
+  const before = note(4, "2024-02-28", "登る");
+  const after = note(5, "2024-03-01", "走る");
+  const find = (...notes) => midwayMemory(
+    visitHistory({ ...emptyJournal(), notes: [
+      first, last, note(6, "", "日付なし"), note(7, first.date, "同じ日"),
+      note(8, middle.date, "立つ　"), note(9, middle.date, "眠る"),
+      note(10, middle.date, "レッサーパンダ", "来園メモ"), note(11, middle.date, "泳ぐ", "ペンギン"),
+      note(12, "2023-05-11", "食べる"), ...notes,
+    ] }), { animal: area, first, last },
+  );
+  assert.equal(find(), undefined);
+  assert.equal(find(after, before), before);
+  assert.equal(find(after, before, middle), middle);
 });

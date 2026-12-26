@@ -1568,6 +1568,9 @@ body:has(dialog[open]) {
   font-weight: 650;
   color: var(--forest);
 }
+.memory-pair[open][data-question="true"] ~ .history-row .excerpt {
+  display: none;
+}
 .memory-note {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

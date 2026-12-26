@@ -424,3 +424,24 @@ export function memoryPairs(days: ReturnType<typeof visitHistory>, animals: Anim
   }
   return [...pairs.values()].filter(({ first, last }) => first.date !== last.date);
 }
+
+export function midwayMemory(
+  days: ReturnType<typeof visitHistory>,
+  { animal, first, last }: ReturnType<typeof memoryPairs>[number],
+) {
+  const midpoint = (Date.parse(first.date) + Date.parse(last.date)) / 2;
+  const skip = new Set(["", first.text.trim(), last.text.trim()]);
+  let closest: Note | undefined;
+  let distance = Infinity;
+  for (const day of days) {
+    if (day.date <= first.date || day.date >= last.date) continue;
+    const gap = Math.abs(Date.parse(day.date) - midpoint);
+    if (gap > distance || (gap === distance && closest && day.date > closest.date)) continue;
+    const note = day.notes.find((item) => item.area === animal && !skip.has(item.text.trim()));
+    if (note) {
+      closest = note;
+      distance = gap;
+    }
+  }
+  return closest;
+}
