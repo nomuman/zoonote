@@ -739,3 +739,46 @@ test("a row keeps its note and sighting visible while secondary actions collapse
   await more.click();
   assert.equal(await plan.getAttribute("aria-pressed"), "true");
 });
+
+test("guess the earlier visit, reveal dates and return to the exact note without writing data", async (t) => {
+  const { page, click, open, date } = await notebook(t);
+  await open();
+  for (const [day, note] of [["2024-03-01", "しっぽで顔を隠す"], ["2024-10-06", "毛づくろい"], ["2025-05-14", "丸太にしっぽ"]]) {
+    await date.fill(day);
+    await click("レッサーパンダのメモを書く");
+    await page.fill("#memo-text", note);
+    await click("メモを残す");
+  }
+  const saved = () => page.evaluate(() => localStorage.getItem("zoonote-journal-v2"));
+  const before = await saved();
+  await click("履歴");
+  const pair = page.locator(".memory-pair");
+  await pair.locator("summary").click();
+  await pair.getByRole("button", { name: "English" }).click();
+  assert.match(await pair.innerText(), /Which did you write first/);
+  await pair.getByRole("button", { name: "日本語" }).click();
+  assert.doesNotMatch(await pair.innerText(), /2024|2025|毛づくろい/);
+  assert.equal(await page.locator(".history-row .excerpt:visible").count(), 0);
+  await pair.getByRole("button", { name: "丸太にしっぽ" }).press("Enter");
+  assert.match(await pair.innerText(), /2024年3月1日/);
+  assert.match(await pair.innerText(), /2025年5月14日/);
+  assert.match(await pair.innerText(), /そのあいだに.*2024年10月6日/);
+  await pair.getByRole("button", { name: "もう一度日付を隠す" }).click();
+  assert.doesNotMatch(await pair.innerText(), /2024|2025|毛づくろい/);
+  await pair.getByRole("button", { name: "しっぽで顔を隠す" }).click();
+  assert.equal(await saved(), before);
+  await pair.getByRole("button", { name: /2024年3月1日/ }).click();
+  await page.locator(".timeline-item:focus").filter({ hasText: "しっぽで顔を隠す" }).waitFor();
+});
+
+test("the first memory invites a return without requiring another visit", async (t) => {
+  const { page, click, open } = await notebook(t);
+  await open();
+  await click("レッサーパンダのメモを書く");
+  await page.fill("#memo-text", "丸太で眠った");
+  await click("メモを残す");
+  await click("履歴");
+  await page.locator(".memory-pair summary").click();
+  assert.match(await page.locator(".memory-pair").innerText(), /same animal on another day/);
+  assert.equal(await page.locator(".memory-note").count(), 0);
+});

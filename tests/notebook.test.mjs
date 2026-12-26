@@ -9,6 +9,8 @@ import {
   journalText,
   addAnimal,
   matchingAnimal,
+  memoryPairs,
+  midwayMemory,
   renameAnimal,
   clearJournal,
   openJournal,
@@ -525,4 +527,73 @@ test("invalid or incomplete transfers never produce an import preview", async ()
   const combined = passphrase + "が";
   const protectedFile = await protectBackup(raw, combined.normalize("NFD"));
   assert.equal(await readBackupFile(protectedFile, combined), raw);
+});
+
+test("memory pairs compare distinct days and skip mentions, repeats, and undated notes", () => {
+  const row = (id, date, text, area = "レッサーパンダ") => ({ id, date, text, area, time: "" });
+  const first = row(1, "2024-03-01", "しっぽで顔を隠す");
+  const last = row(1, "2025-05-14", "丸太からしっぽが垂れていた");
+  const book = {
+    ...emptyJournal(),
+    notes: [
+      last, row(2, last.date, "同じ日"), row(3, "", "日付不明"),
+      row(4, "2025-03-04", "中間"), first,
+      row(5, "2025-01-01", "レッサーパンダ", "来園メモ"),
+      row(6, "2025-01-02", "レッサーパンダに会う", "来園メモ"),
+      row(7, "2025-01-02", "同じ", "ライオン"), row(8, "2025-05-20", "同じ", "ライオン"),
+    ],
+  };
+  const pairs = (j) => memoryPairs(visitHistory(j), initialAnimals);
+  assert.deepEqual(pairs(book), [{ animal: "レッサーパンダ", first, last }]);
+  assert.deepEqual(pairs({ ...book, notes: book.notes.slice(0, 3) }), []);
+});
+
+test("an extra note repeating yesterday does not hide a distinct memory on the same day", () => {
+  const animal = "レッサーパンダ";
+  const first = { id: 21, date: "2025-01-01", area: animal, time: "10:00", text: "寝てる" };
+  const last = { ...first, id: 22, date: "2025-01-02", text: "木に登った" };
+  const repeat = { ...last, id: 23, time: "10:30", text: "寝てる" };
+  const journal = [first, last, repeat].reduce(putNote, emptyJournal());
+  assert.deepEqual(memoryPairs(visitHistory(journal), initialAnimals), [{ animal, first, last }]);
+});
+
+test("the midway memory picks the nearest distinct observation, breaking ties toward the earlier date", () => {
+  const area = "レッサーパンダ";
+  const note = (id, date, text, animal = area) => ({ id, date, text, area: animal, time: "" });
+  const first = note(1, "2024-02-27", "眠る");
+  const last = note(2, "2024-03-02", "立つ");
+  const middle = note(3, "2024-02-29", "あくび");
+  const before = note(4, "2024-02-28", "登る");
+  const after = note(5, "2024-03-01", "走る");
+  const find = (...notes) => midwayMemory(
+    visitHistory({ ...emptyJournal(), notes: [
+      first, last, note(6, "", "日付なし"), note(7, first.date, "同じ日"),
+      note(8, middle.date, "立つ　"), note(9, middle.date, "眠る"),
+      note(10, middle.date, "レッサーパンダ", "来園メモ"), note(11, middle.date, "泳ぐ", "ペンギン"),
+      note(12, "2023-05-11", "食べる"), ...notes,
+    ] }), { animal: area, first, last },
+  );
+  assert.equal(find(), undefined);
+  assert.equal(find(after, before), before);
+  assert.equal(find(after, before, middle), middle);
+});
+
+test("editing a species spelling keeps all three original memory links", () => {
+  const added = addAnimal(emptyJournal(), initialAnimals, "コアラ", "森");
+  const original = [
+    { id: 14, date: "2024-01-01", area: "コアラ", text: "寝る", time: "" },
+    { id: 32, date: "2024-01-03", area: "ｺｱﾗ", text: "歩く", time: "" },
+    { id: 29, date: "2024-01-05", area: "コアラ", text: "食べる", time: "" },
+  ];
+  const journal = { ...added, notes: original };
+  const renamed = renameAnimal(journal, initialAnimals, added.species[0].id, "こあら", "森");
+  const days = visitHistory(renamed);
+  const pairs = memoryPairs(days, [...initialAnimals, ...renamed.species]);
+  assert.equal(pairs.length, 1);
+  const pair = pairs[0];
+  assert.equal(pair.animal, "こあら");
+  assert.equal(pair.first, original[0]);
+  assert.equal(midwayMemory(days, pair), original[1]);
+  assert.equal(pair.last, original[2]);
+  assert.deepEqual(renamed.notes.map((note) => note.area), ["コアラ", "ｺｱﾗ", "コアラ"]);
 });

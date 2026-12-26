@@ -1,6 +1,9 @@
 import { useMemo, useRef, useState } from "react";
 import {
   journalText,
+  memoryPairs,
+  midwayMemory,
+  normalized,
   searchVisits,
   visitHistory,
   type Animal,
@@ -33,6 +36,76 @@ export function visitLabel(date: string) {
   });
 }
 
+function MemoryPair({
+  days,
+  pairs,
+  openDay,
+}: {
+  days: ReturnType<typeof visitHistory>;
+  pairs: ReturnType<typeof memoryPairs>;
+  openDay: (date: string, noteId?: number) => void;
+}) {
+  const [english, setEnglish] = useState(false);
+  const [index, setIndex] = useState(0);
+  const [guess, setGuess] = useState<string>();
+  const pair = pairs[index % pairs.length];
+  const { animal, first, last } = pair;
+  const middle = guess ? midwayMemory(days, pair) : undefined;
+  // Keep the order stable during the round without putting dates in the question.
+  const notes = first.text.localeCompare(last.text, "ja") < 0 ? [first, last] : [last, first];
+  return (
+    <details className="memory-pair" data-question={!guess}>
+      <summary>{english ? "Two memories, dates hidden" : "日付を隠して読み比べる · Two memories"}</summary>
+      <button className="plain" onClick={() => setEnglish(!english)}>
+        {english ? "日本語" : "English"}
+      </button>
+      <p aria-live="polite">
+        <strong>{animal}</strong>　{english ? (
+          !guess ? "Which did you write first?" :
+          guess === first.date ? "Yes! Open a date to revisit it." :
+          "The other one came first. Open either date to revisit it."
+        ) : !guess ? "先に書いたのはどっち？" :
+          guess === first.date ? "その通り。先に書いた日の記録も開けます。" :
+          "もう一方が先でした。日付を押すとその日の記録が開きます。"}
+      </p>
+      {notes.map((note) => (
+        <button
+          key={note.date}
+          className="memory-note"
+          onClick={() => guess ? openDay(note.date, note.id) : setGuess(note.date)}
+        >
+          {guess && <strong>{english ? note.date : visitLabel(note.date)}　›</strong>}
+          <span>{note.text}</span>
+        </button>
+      ))}
+      {middle && (
+        <button className="memory-note" onClick={() => openDay(middle.date, middle.id)}>
+          <strong>
+            {english ? "In between · " + middle.date : "そのあいだに　" + visitLabel(middle.date)}　›
+          </strong>
+          <span>{middle.text}</span>
+        </button>
+      )}
+      {guess && (
+        <button className="plain" onClick={() => setGuess(undefined)}>
+          {english ? "Hide dates again" : "もう一度日付を隠す"}
+        </button>
+      )}
+      {pairs.length > 1 && (
+        <button
+          className="plain"
+          onClick={() => {
+            setIndex((index + 1) % pairs.length);
+            setGuess(undefined);
+          }}
+        >
+          {english ? "Another animal" : "ほかの動物へ"}
+        </button>
+      )}
+    </details>
+  );
+}
+
 export function History({
   journal,
   animals,
@@ -51,6 +124,14 @@ export function History({
   const search = useRef<HTMLInputElement>(null);
   const [limit, setLimit] = useState(30);
   const days = useMemo(() => visitHistory(journal), [journal]);
+  const pairs = useMemo(() => memoryPairs(days, animals), [days, animals]);
+  const firstMemory = useMemo(() => {
+    if (pairs.length) return;
+    const names = new Set(animals.map(({ name }) => normalized(name)));
+    return days.find((day) => day.date && day.notes.some((note) =>
+      normalized(note.area) !== "来園メモ" && names.has(normalized(note.area)) && note.text.trim()
+    ));
+  }, [days, pairs, animals]);
   const visits = useMemo(() => searchVisits(days, animals, query), [animals, days, query]);
   function filterDays(value: string) {
     setQuery(value);
@@ -103,6 +184,21 @@ export function History({
             </div>
           )}
         </>
+      )}
+      {!query && firstMemory && (
+        <details className="memory-pair">
+          <summary>次に同じ動物に会ったら · Next visit</summary>
+          <p>別の日に違うしぐさを一つ書くと、日付を隠してふたつのメモを読み比べられます。</p>
+          <p lang="en">Write a different note for the same animal on another day. Come back to 履歴 (History) to guess which memory came first.</p>
+        </details>
+      )}
+      {!query && pairs.length > 0 && (
+        <MemoryPair
+          key={JSON.stringify(pairs.map(({ animal, first, last }) => [animal, first.date, last.date]))}
+          days={days}
+          pairs={pairs}
+          openDay={openDay}
+        />
       )}
       {visits.slice(0, limit).map(({ date, sightings, notes, excerpt }) => (
         <button

@@ -394,3 +394,58 @@ export function clearJournal(
     return { ...session, status: "unavailable" };
   }
 }
+
+// visitHistory yields newest dates first. Use one saved note per day and species.
+export function memoryPairs(days: ReturnType<typeof visitHistory>, animals: Animal[]) {
+  const known = new Map(animals.map(({ name }) => [normalized(name), name]));
+  const alternative = new Map<string, Note>();
+  const pairs = new Map<string, { animal: string; first: Note; last: Note }>();
+  for (const day of days) {
+    if (!day.date) continue;
+    for (const note of day.notes) {
+      const key = normalized(note.area);
+      const animal = known.get(key);
+      if (!animal || key === "来園メモ" || !note.text.trim()) continue;
+      const pair = pairs.get(animal);
+      if (!pair) pairs.set(animal, { animal, first: note, last: note });
+      else if (day.date === pair.last.date) {
+        if (!alternative.has(animal) && note.text.trim() !== pair.last.text.trim()) {
+          alternative.set(animal, note);
+        }
+      } else if (day.date !== pair.first.date) {
+        const other = alternative.get(animal);
+        if (note.text.trim() !== pair.last.text.trim()) pair.first = note;
+        else if (other && pair.first === pair.last) {
+          // A later note repeated an old observation. Keep the distinct one from that visit.
+          pair.last = other;
+          pair.first = note;
+        }
+      }
+    }
+  }
+  return [...pairs.values()].filter(({ first, last }) => first.date !== last.date);
+}
+
+export function midwayMemory(
+  days: ReturnType<typeof visitHistory>,
+  { animal, first, last }: ReturnType<typeof memoryPairs>[number],
+) {
+  const midpoint = (Date.parse(first.date) + Date.parse(last.date)) / 2;
+  const name = normalized(animal);
+  const skip = new Set(["", first.text.trim(), last.text.trim()]);
+  let closest: Note | undefined;
+  let distance = Infinity;
+  for (const day of days) {
+    if (day.date <= first.date || day.date >= last.date) continue;
+    const gap = Math.abs(Date.parse(day.date) - midpoint);
+    if (gap > distance || (gap === distance && closest && day.date > closest.date)) continue;
+    const note = day.notes.find(
+      (item) => normalized(item.area) === name && !skip.has(item.text.trim()),
+    );
+    if (note) {
+      closest = note;
+      distance = gap;
+    }
+  }
+  return closest;
+}
