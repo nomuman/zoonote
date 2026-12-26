@@ -305,7 +305,7 @@ export function matchingAnimal(animal: Animal, query: string) {
 }
 
 export function searchVisits(days: ReturnType<typeof visitHistory>, animals: Animal[], query: string) {
-  const terms = normalized(query).split(/\s+/).filter(Boolean);
+  const terms = [...new Set(normalized(query).split(/\s+/).filter(Boolean))];
   if (!terms.length) return days.map((day) => ({ ...day, excerpt: day.notes[0] }));
   const names = new Map<number, string>();
   const subjects = new Map<string, { name: string; text: string }>();
@@ -330,13 +330,21 @@ export function searchVisits(days: ReturnType<typeof visitHistory>, animals: Ani
     });
     if (!remaining.every((term) => notes.some(({ text }) => text.includes(term)))) return [];
 
-    // 全語がそろうメモは、動物名・英名、エリア、本文の順に優先する。同順位なら新しい方を開く。
-    const matches = notes.filter(({ text }) => words.every((term) => text.includes(term)));
-    const subject =
-      matches.find(({ animal }) => words.some((term) => animal?.name.includes(term))) ??
-      matches.find(({ animal }) => words.some((term) => animal?.text.includes(term)));
+    // 全語がそろうメモは動物名・英名で一致した語数を優先し、エリアだけの一致は本文より上に置く。
+    // 同順位なら、先に見つけた新しいメモを開く。
+    let best: (typeof notes)[number] | undefined;
+    let bestRank = -1;
+    for (const row of notes) {
+      if (!words.every((term) => row.text.includes(term))) continue;
+      const nameHits = words.filter((term) => row.animal?.name.includes(term)).length;
+      const rank = words.some((term) => row.animal?.text.includes(term)) ? 1 + nameHits : 0;
+      if (rank > bestRank) {
+        best = row;
+        bestRank = rank;
+      }
+    }
     const first = remaining[0] ?? words[0];
-    const match = subject ?? matches[0] ?? notes.find(({ text }) => text.includes(first));
+    const match = best ?? notes.find(({ text }) => text.includes(first));
     return [{ ...day, excerpt: match?.note ?? day.notes[0] }];
   });
 }

@@ -240,6 +240,18 @@ test("a shared area does not outweigh the animal's name or English name", () => 
   assert.deepEqual(find("森 れっさー あくび"), squirrel);
 });
 
+test("a full animal name outranks a partial match even if a query word is repeated", () => {
+  const date = "2025-01-12";
+  const animals = [...initialAnimals, { id: 20, name: "Giant panda", area: "アジアの森" }];
+  const red = { id: 10, date, area: "レッサーパンダ", time: "10:04", text: "丸太で眠る" };
+  const giant = { id: 11, date, area: "Giant panda", time: "10:30", text: "Red panda と同じ丸太で眠る" };
+  const days = visitHistory(putNote(putNote(emptyJournal(), red), giant));
+  const find = (query) => searchVisits(days, animals, query)[0]?.excerpt;
+  assert.deepEqual(find("Red panda 丸太"), red);
+  assert.deepEqual(find("丸太 PＡNDA red panda"), red);
+  assert.deepEqual(find("panda 丸太"), giant);
+});
+
 test("visit search retains sighting-only days and can find undated notes by their old title", () => {
   const book = toggleMark(emptyJournal(), "2025-01-18", 1, "seen", "12:00");
   const note = { id: 10, date: "", area: "池", title: "朝の散歩", time: "", text: "水浴び" };
