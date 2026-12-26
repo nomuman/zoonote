@@ -304,6 +304,38 @@ export function matchingAnimal(animal: Animal, query: string) {
     .every((term) => text.includes(term));
 }
 
+export function searchVisits(days: ReturnType<typeof visitHistory>, animals: Animal[], query: string) {
+  const terms = normalized(query).split(/\s+/).filter(Boolean);
+  if (!terms.length) return days.map((day) => ({ ...day, excerpt: day.notes[0] }));
+  const names = new Map<number, string>();
+  const subjects = new Map<string, string>();
+  for (const animal of animals) {
+    const text = animalSearchText(animal);
+    names.set(animal.id, text);
+    subjects.set(normalized(animal.name), text);
+  }
+  return days.flatMap((day) => {
+    const words = terms.filter((term) => !day.date.includes(term));
+    if (!words.length) return [{ ...day, excerpt: day.notes[0] }];
+    const seen = day.sightings.map(({ id }) => names.get(id)).join(" ");
+    const remaining = words.filter((term) => !seen.includes(term));
+    const notes = day.notes.map((note) => {
+      const area = normalized(note.area);
+      const animal = subjects.get(area) ?? "";
+      const text = (animal || area) + " " + normalized([note.title, note.text].join(" "));
+      return { note, animal, text };
+    });
+    if (!remaining.every((term) => notes.some(({ text }) => text.includes(term)))) return [];
+
+    // 全語がそろうメモのうち、本文で触れただけの動物よりメモの対象を優先する。
+    const matches = notes.filter(({ text }) => words.every((term) => text.includes(term)));
+    const subject = matches.find(({ animal }) => words.some((term) => animal.includes(term)));
+    const first = remaining[0] ?? words[0];
+    const match = subject ?? matches[0] ?? notes.find(({ text }) => text.includes(first));
+    return [{ ...day, excerpt: match?.note ?? day.notes[0] }];
+  });
+}
+
 function availableName(journal: Journal, standard: Animal[], name: string, except?: number) {
   return (
     name.length > 0 &&

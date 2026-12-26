@@ -160,6 +160,29 @@ test("visit search finds older notes and animal names without sending the query 
   assert.equal(await rows.count(), 2);
 });
 
+test("a history result focuses the matching animal's note even if a newer note shares the phrase", async (t) => {
+  const { page, click, open } = await notebook(t);
+  await open();
+  await click("レッサーパンダを見た");
+  for (const [animal, text] of [
+    ["レッサーパンダ", "丸太で眠る"],
+    ["ライオン", "レッサーパンダのように丸太であくび"],
+  ]) {
+    await click(animal + "のメモを書く");
+    await page.fill("#memo-text", text);
+    await click("メモを残す");
+  }
+  await click("履歴");
+  const search = page.getByRole("searchbox", { name: "来園の履歴を検索" });
+  const row = page.locator(".history-row");
+  for (const query of ["れっさー　丸太", "Red panda 丸太", "アジアの森 丸太"]) {
+    await search.fill(query);
+    assert.equal(await row.locator(".excerpt").innerText(), "丸太で眠る");
+  }
+  await row.press("Enter");
+  await page.locator(".timeline-item:focus").filter({ hasText: "丸太で眠る" }).waitFor();
+});
+
 test("retrying a failed session lookup restores the share form without losing a local note", async (t) => {
   const { page, click, open } = await notebook(t);
   let attempts = 0;
